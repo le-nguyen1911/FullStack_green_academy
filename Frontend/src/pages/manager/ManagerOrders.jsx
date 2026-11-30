@@ -13,6 +13,16 @@ import Pagination from "@/components/Panigation";
 import "@fortawesome/fontawesome-free/css/all.min.css";
 
 const LIMIT = 10;
+
+const ORDER_STATUSES = [
+  { value: "pending", label: "Đang xử lý" },
+  { value: "confirmed", label: "Đã xác nhận" },
+  { value: "shipping", label: "Đang vận chuyển" },
+  { value: "delivered", label: "Đã giao" },
+  { value: "completed", label: "Giao hàng thành công" },
+  { value: "cancelled", label: "Đã hủy" },
+];
+
 const SORTS = [
   { value: "newest", label: "Mới nhất" },
   { value: "name_asc", label: "Tên A đến Z" },
@@ -21,6 +31,15 @@ const SORTS = [
   { value: "price_desc", label: "Giá cao đến thấp" },
   { value: "rating_desc", label: "Đánh giá cao nhất" },
 ];
+
+const getOrderStatus = (order) =>
+  String(order?.order_status || order?.status || "pending").toLowerCase();
+
+const getStatusLabel = (status) =>
+  ORDER_STATUSES.find((s) => s.value === String(status || "").toLowerCase())
+    ?.label ||
+  status ||
+  "—";
 
 const getOrderTotalRaw = (order) =>
   order?.total_amount ??
@@ -149,6 +168,29 @@ const getVariantLabel = (item, product) => {
   );
 };
 
+const matchesSearchKeyword = (order, rawKeyword) => {
+  const kw = String(rawKeyword || "").trim().toLowerCase();
+  if (!kw) return true;
+
+  const searchableFields = [
+    order?.id,
+    order?.order_code,
+    order?.shoppers,
+    order?.recipient_name,
+    order?.user_name,
+    order?.phone,
+    order?.recipient_phone,
+    order?.shipping_address,
+    order?.shoppping_email,
+    order?.shopping_email,
+    order?.shopping_notes,
+  ];
+
+  return searchableFields.some((val) =>
+    String(val ?? "").toLowerCase().includes(kw),
+  );
+};
+
 export default function ManagerOrders() {
   const dispatch = useDispatch();
   const [params, setParams] = useSearchParams();
@@ -171,6 +213,8 @@ export default function ManagerOrders() {
   const [orders, setOrders] = useState([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [ordersError, setOrdersError] = useState("");
+  const [updatingOrderId, setUpdatingOrderId] = useState(null);
+  const [modalStatusDraft, setModalStatusDraft] = useState("pending");
   const [orderPagination, setOrderPagination] = useState({
     page: 1,
     totalPages: 1,
@@ -251,6 +295,7 @@ export default function ManagerOrders() {
     try {
       const rawParams = Object.fromEntries(new URLSearchParams(query));
       const requestedPage = Math.max(1, Number(rawParams.page) || 1);
+      const activeKeyword = String(rawParams.q || "").trim();
 
       const requestParams = {
         ...rawParams,
@@ -315,12 +360,24 @@ export default function ManagerOrders() {
       const isFullUnpaginatedArray =
         rawList.length > LIMIT && totalFromApi == null && totalPagesFromApi == null;
 
-      const total =
-        totalFromApi != null ? Number(totalFromApi) || 0 : rawList.length;
+      const filteredList = activeKeyword
+        ? rawList.filter((ord) => matchesSearchKeyword(ord, activeKeyword))
+        : rawList;
+
+      const isClientFiltered =
+        activeKeyword &&
+        totalFromApi != null &&
+        filteredList.length !== rawList.length;
+
+      const total = isClientFiltered
+        ? filteredList.length
+        : totalFromApi != null
+          ? Number(totalFromApi) || 0
+          : filteredList.length;
 
       const totalPages = Math.max(
         1,
-        totalPagesFromApi != null
+        !isClientFiltered && totalPagesFromApi != null
           ? Number(totalPagesFromApi) || 1
           : Math.ceil(total / LIMIT),
       );
@@ -328,8 +385,8 @@ export default function ManagerOrders() {
       const safePage = Math.min(Math.max(1, requestedPage), totalPages);
 
       const visibleOrders = isFullUnpaginatedArray
-        ? rawList.slice((safePage - 1) * LIMIT, safePage * LIMIT)
-        : rawList;
+        ? filteredList.slice((safePage - 1) * LIMIT, safePage * LIMIT)
+        : filteredList;
 
       setOrders(visibleOrders);
       setOrderPagination({
@@ -356,9 +413,83 @@ export default function ManagerOrders() {
     }
   };
 
+  const handleUpdateOrderStatus = async (order, nextStatus) => {
+    if (!order?.id || !nextStatus) return;
+    const normalizedNext = String(nextStatus).toLowerCase();
+    const currentStatus = getOrderStatus(order);
+    if (normalizedNext === currentStatus) return;
+
+    setUpdatingOrderId(order.id);
+    setMsg({ type: "", text: "" });
+
+    const attempts = [
+      () => api.patch(`orders/${order.id}/status`, { status: normalizedNext }),
+      () =>
+        api.patch(`orders/${order.id}/status`, {
+          order_status: normalizedNext,
+        }),
+      () => api.patch(`orders/${order.id}`, { status: normalizedNext }),
+      () =>
+        api.patch(`orders/${order.id}`, { order_status: normalizedNext }),
+      () => api.put(`orders/${order.id}/status`, { status: normalizedNext }),
+      () => api.put(`orders/${order.id}`, { status: normalizedNext }),
+    ];
+
+    let updated = false;
+    let lastError = null;
+
+    for (const runAttempt of attempts) {
+      try {
+        await runAttempt();
+        updated = true;
+        break;
+      } catch (err) {
+        lastError = err;
+        const statusCode = err?.response?.status;
+        if (statusCode && ![404, 405].includes(statusCode)) {
+          break;
+        }
+      }
+    }
+
+    setUpdatingOrderId(null);
+
+    if (!updated) {
+      console.log(lastError);
+      setMsg({
+        type: "error",
+        text:
+          lastError?.response?.data?.message ||
+          "Không thể cập nhật trạng thái đơn hàng",
+      });
+      return;
+    }
+
+    setOrders((prev) =>
+      prev.map((item) =>
+        String(item.id) === String(order.id)
+          ? { ...item, status: normalizedNext, order_status: normalizedNext }
+          : item,
+      ),
+    );
+
+    setSelectedOrder((prev) =>
+      prev && String(prev.id) === String(order.id)
+        ? { ...prev, status: normalizedNext, order_status: normalizedNext }
+        : prev,
+    );
+    setModalStatusDraft(normalizedNext);
+
+    setMsg({
+      type: "success",
+      text: `Đã cập nhật đơn ${order.order_code || `#${order.id}`} sang "${getStatusLabel(normalizedNext)}"`,
+    });
+  };
+
   const openOrderDetail = async (order) => {
     if (!order?.id) return;
     setSelectedOrder(order);
+    setModalStatusDraft(getOrderStatus(order));
     setShowOrderModal(true);
 
     let currentItems =
@@ -380,14 +511,18 @@ export default function ManagerOrders() {
           if (Array.isArray(apiItems) && apiItems.length > 0) {
             currentItems = apiItems;
           }
-          setSelectedOrder((prev) => ({
-            ...prev,
-            ...(detailData.order && typeof detailData.order === "object"
-              ? detailData.order
-              : {}),
-            ...detailData,
-            items: currentItems,
-          }));
+          setSelectedOrder((prev) => {
+            const merged = {
+              ...prev,
+              ...(detailData.order && typeof detailData.order === "object"
+                ? detailData.order
+                : {}),
+              ...detailData,
+              items: currentItems,
+            };
+            setModalStatusDraft(getOrderStatus(merged));
+            return merged;
+          });
           break;
         }
       } catch (error) {
@@ -440,6 +575,16 @@ export default function ManagerOrders() {
     setParams(next);
   };
 
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    update({ q: keyword.trim() });
+  };
+
+  const handleClearSearch = () => {
+    setKeyword("");
+    update({ q: "" });
+  };
+
   const applyPrice = () => {
     const min = price.min === "" ? null : Number(price.min);
     const max = price.max === "" ? null : Number(price.max);
@@ -463,20 +608,29 @@ export default function ManagerOrders() {
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            update({ q: keyword.trim() });
-          }}
-          className="flex"
-        >
-          <input
-            value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
-            placeholder="Tìm theo tên..."
-            className="rounded-l border px-3 py-2 outline-none"
-          />
-          <button className="rounded-r bg-amber-900 px-4 text-white">
+        <form onSubmit={handleSearchSubmit} className="flex items-center">
+          <div className="relative flex items-center">
+            <input
+              value={keyword}
+              onChange={(e) => setKeyword(e.target.value)}
+              placeholder="Tìm mã đơn, tên, SĐT, email..."
+              className="w-64 rounded-l border py-2 pl-3 pr-8 outline-none focus:border-amber-900"
+            />
+            {keyword && (
+              <button
+                type="button"
+                onClick={handleClearSearch}
+                title="Xóa từ khóa"
+                className="absolute right-2 text-stone-400 hover:text-stone-700"
+              >
+                <i className="fa-solid fa-xmark"></i>
+              </button>
+            )}
+          </div>
+          <button
+            type="submit"
+            className="rounded-r bg-amber-900 px-4 py-2 text-white hover:bg-amber-800"
+          >
             Tìm
           </button>
         </form>
@@ -489,11 +643,11 @@ export default function ManagerOrders() {
           className="rounded border px-3 py-2"
         >
           <option value="all">Tất cả trạng thái</option>
-          <option value="pending">Đang xử lý</option>
-          <option value="confirmed">Đã xác nhận</option>
-          <option value="shipping">Đang vận chuyển</option>
-          <option value="delivered">Đã giao</option>
-          <option value="cancelled">Đã hủy</option>
+          {ORDER_STATUSES.map((st) => (
+            <option key={st.value} value={st.value}>
+              {st.label}
+            </option>
+          ))}
         </select>
 
         <select
@@ -611,6 +765,9 @@ export default function ManagerOrders() {
             )}
             {orders.map((order) => {
               const totalVal = getOrderTotalRaw(order);
+              const currentStatus = getOrderStatus(order);
+              const isUpdating = String(updatingOrderId) === String(order.id);
+
               return (
                 <tr key={order.id} className="border-t">
                   <td className="p-3 font-medium">
@@ -634,13 +791,28 @@ export default function ManagerOrders() {
                     {totalVal == null ? "—" : formatVND(totalVal)}
                   </td>
                   <td className="p-3">
-                    {order.order_status || order.status || "—"}
+                    <select
+                      value={currentStatus}
+                      disabled={isUpdating}
+                      onChange={(e) =>
+                        handleUpdateOrderStatus(order, e.target.value)
+                      }
+                      aria-label={`Trạng thái đơn ${order.order_code || order.id}`}
+                      className="rounded border bg-white px-2.5 py-1.5 text-sm outline-none focus:border-amber-900 disabled:opacity-60"
+                    >
+                      {ORDER_STATUSES.map((st) => (
+                        <option key={st.value} value={st.value}>
+                          {st.label}
+                        </option>
+                      ))}
+                    </select>
                   </td>
                   <td className="whitespace-nowrap p-3 text-right">
                     <button
                       type="button"
                       onClick={() => openOrderDetail(order)}
-                      className="text-amber-900 outline"
+                      className="rounded border border-amber-900 px-2.5 py-1 text-amber-900 hover:bg-amber-900 hover:text-white"
+                      title="Xem chi tiết"
                     >
                       <i className="fa-solid fa-eye"></i>
                     </button>
@@ -708,6 +880,36 @@ export default function ManagerOrders() {
                   ? "—"
                   : formatVND(getOrderTotalRaw(selectedOrder))}
               </p>
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <b>Trạng thái đơn hàng:</b>
+                <select
+                  value={modalStatusDraft}
+                  onChange={(e) => setModalStatusDraft(e.target.value)}
+                  className="rounded border px-2.5 py-1.5 text-sm"
+                >
+                  {ORDER_STATUSES.map((st) => (
+                    <option key={st.value} value={st.value}>
+                      {st.label}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={
+                    String(updatingOrderId) === String(selectedOrder.id) ||
+                    modalStatusDraft === getOrderStatus(selectedOrder)
+                  }
+                  onClick={() =>
+                    handleUpdateOrderStatus(selectedOrder, modalStatusDraft)
+                  }
+                  className="rounded bg-amber-900 px-3 py-1.5 text-sm text-white disabled:opacity-50"
+                >
+                  {String(updatingOrderId) === String(selectedOrder.id)
+                    ? "Đang lưu..."
+                    : "Lưu trạng thái"}
+                </button>
+              </div>
             </div>
 
             {Array.isArray(selectedOrder.items) &&

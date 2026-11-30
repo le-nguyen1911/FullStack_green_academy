@@ -177,13 +177,17 @@ const Order = () => {
   const [showModal, setShowModal] = useState(false);
   const [showModalCancel, setShowModalCancel] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [actionError, setActionError] = useState("");
+  const [actionSuccess, setActionSuccess] = useState("");
+  const [updatingId, setUpdatingId] = useState(null);
 
   const normalizeStatus = (status) => {
-    const s = String(status || "").toLowerCase();
+    const s = String(status || "").trim().toLowerCase();
     if (s === "pending_confirmation" || s === "pending") return "pending";
     if (s === "confirmed") return "confirmed";
     if (s === "shipping") return "shipping";
-    if (s === "delivered" || s === "completed") return "delivered";
+    if (s === "delivered") return "delivered";
+    if (s === "completed" || s === "received" || s === "done") return "completed";
     if (s === "cancelled" || s === "canceled") return "cancelled";
     return s || "pending";
   };
@@ -211,7 +215,13 @@ const Order = () => {
         };
       case "delivered":
         return {
-          text: "Giao thành công",
+          text: "Đã giao",
+          className:
+            "border border-teal-500 bg-teal-50 text-teal-700 p-[5px] rounded-2xl",
+        };
+      case "completed":
+        return {
+          text: "Giao hàng thành công",
           className:
             "border border-green-500 bg-green-50 text-green-600 p-[5px] rounded-2xl",
         };
@@ -240,14 +250,40 @@ const Order = () => {
         return "3";
       case "delivered":
         return "4";
-      case "cancelled":
+      case "completed":
         return "5";
+      case "cancelled":
+        return "6";
       default:
         return "1";
     }
   };
 
   const getOrderDate = (order) => order?.order_date || order?.created_at || "";
+
+  const fetchOrdersList = async () => {
+    let orderList = [];
+    for (const endpoint of ["orders/my-orders", "orders"]) {
+      try {
+        const res = await api.get(endpoint);
+        const payload = res?.data?.data ?? res?.data;
+        const list = Array.isArray(payload?.items)
+          ? payload.items
+          : Array.isArray(payload)
+            ? payload
+            : [];
+        orderList =
+          endpoint === "orders" && user?.id
+            ? list.filter(
+              (o) => !o.user_id || String(o.user_id) === String(user.id),
+            )
+            : list;
+        if (orderList.length > 0 || endpoint === "orders") break;
+      } catch { }
+    }
+    setOrders(orderList);
+    return orderList;
+  };
 
   const fetchProductVariantsForItems = async (items = []) => {
     const productIds = [
@@ -328,11 +364,30 @@ const Order = () => {
         if (Array.isArray(apiItems) && apiItems.length > 0) {
           currentItems = apiItems;
         }
-        setSelectedOrder((prev) => ({
-          ...prev,
-          ...detailData,
-          items: currentItems,
-        }));
+        setSelectedOrder((prev) => {
+          if (!prev) return prev;
+          const prevStatus = normalizeStatus(prev.order_status || prev.status);
+          const apiStatus = normalizeStatus(
+            detailData.order_status || detailData.status,
+          );
+          const keepLocalStatus =
+            prevStatus === "completed" ||
+            prevStatus === "delivered" ||
+            prevStatus === "cancelled";
+          return {
+            ...prev,
+            ...detailData,
+            status:
+              keepLocalStatus && apiStatus === "pending"
+                ? prev.status
+                : detailData.status ?? prev.status,
+            order_status:
+              keepLocalStatus && apiStatus === "pending"
+                ? prev.order_status
+                : detailData.order_status ?? prev.order_status,
+            items: currentItems,
+          };
+        });
       }
     } catch (error) {
       console.log(error);
@@ -344,80 +399,105 @@ const Order = () => {
   };
 
   const hanlerCancelOrder = async (id) => {
+    setActionError("");
+    setActionSuccess("");
+    setUpdatingId(id);
     try {
       await api.patch(`orders/${id}`, {
         status: "cancelled",
         order_status: "CANCELLED",
       });
 
-      setOrders((prev) =>
-        prev.map((item) =>
-          item.id === id
-            ? { ...item, status: "cancelled", order_status: "CANCELLED" }
-            : item,
-        ),
-      );
+      const updatedList = await fetchOrdersList();
+      const refreshed = updatedList.find((o) => String(o.id) === String(id));
 
       setSelectedOrder((prev) =>
-        prev
-          ? { ...prev, status: "cancelled", order_status: "CANCELLED" }
+        prev && String(prev.id) === String(id)
+          ? {
+            ...prev,
+            ...(refreshed || {}),
+            status: "cancelled",
+            order_status: "CANCELLED",
+          }
           : prev,
       );
 
+      setActionSuccess("Đã hủy đơn hàng thành công");
       setShowModalCancel(false);
     } catch (error) {
       console.log(error);
+      setActionError(
+        error?.response?.data?.message || "Không thể hủy đơn hàng",
+      );
+    } finally {
+      setUpdatingId(null);
     }
   };
 
   const handlerReceiveOrder = async (id) => {
+    setActionError("");
+    setActionSuccess("");
+    setUpdatingId(id);
+
     try {
       await api.patch(`orders/${id}`, {
-        status: "delivered",
-        order_status: "DELIVERED",
+        status: "completed",
+        order_status: "COMPLETED",
       });
+
+      const updatedList = await fetchOrdersList();
+      const refreshed = updatedList.find((o) => String(o.id) === String(id));
+      const refreshedStatus = normalizeStatus(
+        refreshed?.order_status || refreshed?.status,
+      );
+
+      const finalStatus =
+        refreshedStatus === "completed" ? refreshed.status || "completed" : "completed";
+      const finalOrderStatus =
+        refreshedStatus === "completed"
+          ? refreshed.order_status || "COMPLETED"
+          : "COMPLETED";
 
       setOrders((prev) =>
         prev.map((item) =>
-          item.id === id
-            ? { ...item, status: "delivered", order_status: "DELIVERED" }
+          String(item.id) === String(id)
+            ? {
+              ...item,
+              ...(refreshed || {}),
+              status: finalStatus,
+              order_status: finalOrderStatus,
+            }
             : item,
         ),
       );
 
       setSelectedOrder((prev) =>
-        prev
-          ? { ...prev, status: "delivered", order_status: "DELIVERED" }
+        prev && String(prev.id) === String(id)
+          ? {
+            ...prev,
+            ...(refreshed || {}),
+            status: finalStatus,
+            order_status: finalOrderStatus,
+          }
           : prev,
       );
+
+      setActionSuccess("Giao hàng thành công. Đơn hàng đã kết thúc!");
     } catch (error) {
       console.log(error);
+      setActionError(
+        error?.response?.data?.message ||
+        "Không thể xác nhận đã nhận hàng",
+      );
+    } finally {
+      setUpdatingId(null);
     }
   };
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        let orderList = [];
-        for (const endpoint of ["orders/my-orders", "orders"]) {
-          try {
-            const res = await api.get(endpoint);
-            const payload = res?.data?.data ?? res?.data;
-            const list = Array.isArray(payload?.items)
-              ? payload.items
-              : Array.isArray(payload)
-                ? payload
-                : [];
-            orderList =
-              endpoint === "orders" && user?.id
-                ? list.filter(
-                  (o) => !o.user_id || String(o.user_id) === String(user.id),
-                )
-                : list;
-            if (orderList.length > 0 || endpoint === "orders") break;
-          } catch { }
-        }
-        setOrders(orderList);
+        await fetchOrdersList();
 
         try {
           const productRes = await api.get("products");
@@ -441,97 +521,190 @@ const Order = () => {
   return (
     <>
       <h3>Đơn Hàng của tôi</h3>
+      {actionError && (
+        <p className="mb-2 text-sm font-medium text-red-600">{actionError}</p>
+      )}
+      {actionSuccess && (
+        <p className="mb-2 text-sm font-medium text-green-600">{actionSuccess}</p>
+      )}
       {orders.length === 0 ? (
         <p className="font-bold text-xl">Bạn chưa có đơn hàng nào</p>
       ) : (
-        <div className="hidden relative md:block overflow-x-auto rounded-lg border bg-white mt-2">
-          <table className="w-full">
-            <thead className="border-b bg-gray-50">
-              <tr>
-                <th className="px-3 md:px-6 py-4 text-center">Đơn hàng</th>
-                <th className="hidden sm:table-cell px-3 md:px-6 py-4 text-center">
-                  Ngày
-                </th>
-                <th className="px-3 md:px-6 py-4 text-center">Trạng thái</th>
-                <th className="hidden md:table-cell px-3 md:px-6 py-4 text-center">
-                  Tổng
-                </th>
-                <th className="px-3 md:px-6 py-4 text-center">Thao tác</th>
-              </tr>
-            </thead>
+        <>
+          {/* Chế độ điện thoại (< md) */}
+          <div className="block md:hidden space-y-3 mt-2">
+            {orders.map((order) => {
+              const rawSt = order.order_status || order.status;
+              const normSt = normalizeStatus(rawSt);
+              const status = getStatus(rawSt);
+              const totalAmt = Number(order.total_amount || 0);
+              const orderDate = getOrderDate(order);
 
-            <tbody>
-              {orders.map((order) => {
-                const rawSt = order.order_status || order.status;
-                const normSt = normalizeStatus(rawSt);
-                const status = getStatus(rawSt);
-                const totalAmt = Number(order.total_amount || 0);
-                const orderDate = getOrderDate(order);
+              return (
+                <div
+                  key={order.id}
+                  className="rounded-xl border bg-white p-4 shadow-xs space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-2 border-b pb-2.5">
+                    <div>
+                      <p className="font-bold text-sm text-stone-900">
+                        {order.order_code || `#${order.id}`}
+                      </p>
+                      {orderDate && (
+                        <p className="text-xs text-stone-500 mt-0.5">
+                          Ngày đặt:{" "}
+                          {new Date(orderDate).toLocaleDateString("vi-VN")}
+                        </p>
+                      )}
+                    </div>
+                    <span
+                      className={`text-xs font-medium whitespace-nowrap ${status.className}`}
+                    >
+                      {status.text}
+                    </span>
+                  </div>
 
-                return (
-                  <tr key={order.id} className="border-b!">
-                    <td className="px-3 md:px-6 py-5 text-center font-semibold">
-                      {order.order_code || `#${order.id}`}
-                    </td>
-
-                    <td className="hidden sm:table-cell px-3 md:px-6 py-5 text-center">
-                      {orderDate
-                        ? new Date(orderDate).toLocaleDateString("vi-VN")
-                        : ""}
-                    </td>
-
-                    <td className="px-3 md:px-6 py-5 text-center">
-                      <span
-                        className={`text-xs md:text-sm font-medium ${status.className}`}
-                      >
-                        {status.text}
-                      </span>
-                    </td>
-
-                    <td className="hidden md:table-cell px-3 md:px-6 py-5 text-center font-semibold">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-stone-600">Tổng tiền</span>
+                    <span className="font-bold text-[#6f4e37]">
                       {totalAmt.toLocaleString()}đ
-                    </td>
+                    </span>
+                  </div>
 
-                    <td className="px-3 md:px-6 py-5 text-center">
-                      <div className="flex items-center justify-center gap-2">
-                        <Button
-                          className="bg-[#6f4e37]! text-white text-xs md:text-sm px-3 md:px-4 py-2 border-none!"
-                          onClick={() => openOrderDetail(order)}
+                  <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                    <Button
+                      className="bg-[#6f4e37]! text-white text-xs px-3 py-1.5 border-none!"
+                      onClick={() => openOrderDetail(order)}
+                    >
+                      Xem
+                    </Button>
+
+                    {normSt === "pending" && (
+                      <Button
+                        severity="danger"
+                        disabled={updatingId === order.id}
+                        className="text-xs px-3 py-1.5"
+                        onClick={() => {
+                          setSelectedOrder(order);
+                          setShowModalCancel(true);
+                        }}
+                      >
+                        Hủy đơn
+                      </Button>
+                    )}
+
+                    {normSt === "delivered" && (
+                      <Button
+                        severity="success"
+                        disabled={updatingId === order.id}
+                        className="text-xs px-3 py-1.5"
+                        onClick={() => handlerReceiveOrder(order.id)}
+                      >
+                        {updatingId === order.id
+                          ? "Đang xác nhận..."
+                          : "Xác nhận đã nhận đơn hàng"}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Chế độ máy tính / tablet (>= md) */}
+          <div className="hidden relative md:block overflow-x-auto rounded-lg border bg-white mt-2">
+            <table className="w-full">
+              <thead className="border-b bg-gray-50">
+                <tr>
+                  <th className="px-3 md:px-6 py-4 text-center">Đơn hàng</th>
+                  <th className="hidden sm:table-cell px-3 md:px-6 py-4 text-center">
+                    Ngày
+                  </th>
+                  <th className="px-3 md:px-6 py-4 text-center">Trạng thái</th>
+                  <th className="hidden md:table-cell px-3 md:px-6 py-4 text-center">
+                    Tổng
+                  </th>
+                  <th className="px-3 md:px-6 py-4 text-center">Thao tác</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {orders.map((order) => {
+                  const rawSt = order.order_status || order.status;
+                  const normSt = normalizeStatus(rawSt);
+                  const status = getStatus(rawSt);
+                  const totalAmt = Number(order.total_amount || 0);
+                  const orderDate = getOrderDate(order);
+
+                  return (
+                    <tr key={order.id} className="border-b!">
+                      <td className="px-3 md:px-6 py-5 text-center font-semibold">
+                        {order.order_code || `#${order.id}`}
+                      </td>
+
+                      <td className="hidden sm:table-cell px-3 md:px-6 py-5 text-center">
+                        {orderDate
+                          ? new Date(orderDate).toLocaleDateString("vi-VN")
+                          : ""}
+                      </td>
+
+                      <td className="px-3 md:px-6 py-5 text-center">
+                        <span
+                          className={`text-xs md:text-sm font-medium ${status.className}`}
                         >
-                          Xem
-                        </Button>
+                          {status.text}
+                        </span>
+                      </td>
 
-                        {normSt === "pending" && (
+                      <td className="hidden md:table-cell px-3 md:px-6 py-5 text-center font-semibold">
+                        {totalAmt.toLocaleString()}đ
+                      </td>
+
+                      <td className="px-3 md:px-6 py-5 text-center">
+                        <div className="flex items-center justify-center gap-2">
                           <Button
-                            severity="danger"
-                            className="text-xs md:text-sm px-3 md:px-4 py-2"
-                            onClick={() => {
-                              setSelectedOrder(order);
-                              setShowModalCancel(true);
-                            }}
+                            className="bg-[#6f4e37]! text-white text-xs md:text-sm px-3 md:px-4 py-2 border-none!"
+                            onClick={() => openOrderDetail(order)}
                           >
-                            Hủy đơn
+                            Xem
                           </Button>
-                        )}
-                        {normSt === "shipping" && (
-                          <Button
-                            severity="success"
-                            onClick={() => handlerReceiveOrder(order.id)}
-                          >
-                            Xác nhận đã nhận hàng
-                          </Button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+
+                          {normSt === "pending" && (
+                            <Button
+                              severity="danger"
+                              disabled={updatingId === order.id}
+                              className="text-xs md:text-sm px-3 md:px-4 py-2"
+                              onClick={() => {
+                                setSelectedOrder(order);
+                                setShowModalCancel(true);
+                              }}
+                            >
+                              Hủy đơn
+                            </Button>
+                          )}
+                          {normSt === "delivered" && (
+                            <Button
+                              severity="success"
+                              disabled={updatingId === order.id}
+                              onClick={() => handlerReceiveOrder(order.id)}
+                            >
+                              {updatingId === order.id
+                                ? "Đang xác nhận..."
+                                : "Đã nhận đơn hàng"}
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
 
           {showModalCancel && (
-            <div className="fixed inset-0 z-100 flex items-center justify-center bg-black/50">
-              <div className="w-105 rounded-xl bg-white p-6 shadow-xl">
+            <div className="fixed inset-0 z-100 flex items-center justify-center bg-black/50 p-4">
+              <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
                 <h2 className="text-xl font-bold">Xác nhận hủy đơn</h2>
 
                 <p className="mt-3 text-gray-600">
@@ -548,6 +721,7 @@ const Order = () => {
 
                   <Button
                     severity="danger"
+                    disabled={updatingId === selectedOrder?.id}
                     onClick={() => hanlerCancelOrder(selectedOrder.id)}
                   >
                     Đồng ý
@@ -566,10 +740,10 @@ const Order = () => {
           >
             <Dialog.Portal>
               <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/50" />
-              <Dialog.Positioner className="fixed inset-0 z-50 flex items-center justify-center p-4">
+              <Dialog.Positioner className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
                 <Dialog.Popup className="relative w-225 max-w-[95vw] max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-2xl">
-                  <Dialog.Header className="flex items-center justify-between border-b px-6 py-4">
-                    <Dialog.Title className="text-xl font-bold">
+                  <Dialog.Header className="flex items-center justify-between border-b px-4 sm:px-6 py-4">
+                    <Dialog.Title className="text-lg sm:text-xl font-bold">
                       Chi tiết đơn hàng{" "}
                       {selectedOrder?.order_code || `#${selectedOrder?.id}`}
                     </Dialog.Title>
@@ -579,14 +753,14 @@ const Order = () => {
                     </Dialog.HeaderActions>
                   </Dialog.Header>
 
-                  <Dialog.Content className="p-6">
+                  <Dialog.Content className="p-4 sm:p-6">
                     {selectedOrder && (
                       <>
                         <Stepper.Root
                           value={getStep(
                             selectedOrder.order_status || selectedOrder.status,
                           )}
-                          className="w-full mb-8 orderStepper"
+                          className="w-full mb-8 orderStepper overflow-x-auto"
                         >
                           <Stepper.List>
                             <Stepper.Step value="1">
@@ -624,15 +798,25 @@ const Order = () => {
                             <Stepper.Step value="5">
                               <Stepper.Header>
                                 <Stepper.Number>5</Stepper.Number>
-                                <Stepper.Title>Đã hủy</Stepper.Title>
+                                <Stepper.Title>Giao hàng thành công</Stepper.Title>
+                              </Stepper.Header>
+                              <Stepper.Separator className={"bg-[#6f4e37]!"} />
+                            </Stepper.Step>
+
+                            <Stepper.Step value="6">
+                              <Stepper.Header>
+                                <Stepper.Number>6</Stepper.Number>
+                                <Stepper.Title>Hủy</Stepper.Title>
                               </Stepper.Header>
                             </Stepper.Step>
                           </Stepper.List>
                         </Stepper.Root>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-                          <div className="space-y-2">
-                            <h3 className="text-xl font-bold">Thông tin đơn hàng</h3>
+                          <div className="space-y-2 text-sm sm:text-base">
+                            <h3 className="text-lg sm:text-xl font-bold">
+                              Thông tin đơn hàng
+                            </h3>
                             <p>
                               <b>Mã đơn:</b>{" "}
                               {selectedOrder.order_code || `#${selectedOrder.id}`}
@@ -771,7 +955,7 @@ const Order = () => {
               </Dialog.Positioner>
             </Dialog.Portal>
           </Dialog.Root>
-        </div>
+        </>
       )}
     </>
   );

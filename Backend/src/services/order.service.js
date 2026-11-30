@@ -108,19 +108,32 @@ const detail = (userId, id, options = {}) =>
     });
 
 const updateStatus = async (userId, orderId, payload = {}, options = {}) => {
-    const raw = String(payload.status || payload.order_status || "").toUpperCase();
-    const allowed = ["PENDING", "CONFIRMED", "SHIPPING", "DELIVERED", "CANCELLED"];
+    const rawSource =
+        typeof payload === "string"
+            ? payload
+            : payload?.status ?? payload?.order_status ?? "";
+    const raw = String(rawSource).trim().toUpperCase();
+    const allowed = [
+        "PENDING",
+        "CONFIRMED",
+        "SHIPPING",
+        "DELIVERED",
+        "COMPLETED",
+        "CANCELLED",
+    ];
     if (!allowed.includes(raw)) {
-        throw new Error("Trạng thái đơn hàng không hợp lệ");
+        fail(400, "Trạng thái đơn hàng không hợp lệ");
     }
     return withTransaction(async (db) => {
         const ok = await orders.updateStatus(db, userId, orderId, raw, options);
         if (!ok) {
-            const err = new Error("Không tìm thấy đơn hàng");
-            err.status = 404;
-            throw err;
+            fail(404, "Không tìm thấy đơn hàng hoặc không thể cập nhật trạng thái");
         }
-        return { id: orderId, status: raw };
+        return {
+            id: orderId,
+            status: raw.toLowerCase(),
+            order_status: raw,
+        };
     });
 };
 

@@ -182,15 +182,21 @@ const detail = async (db, userId, id, options = {}) => {
     };
 };
 
-const updateStatus = async (db, userId, orderId, nextStatus, options = {}) => {
-    const { isAdminOrManager = false } = options;
-    const sql = isAdminOrManager
-        ? `UPDATE orders SET status = ? WHERE id = ?`
-        : `UPDATE orders SET status = ? WHERE id = ? AND user_id = ?`;
-    const params = isAdminOrManager ? [nextStatus, orderId] : [nextStatus, orderId, userId];
+const updateStatus = async (db, userId, orderId, status, options = {}) => {
+    const normalized = String(status || "").trim().toUpperCase();
+    const id = String(orderId || "").trim();
+    if (!id || !normalized) return false;
+
+    const params = [normalized, id];
+    let sql = "UPDATE orders SET status = ? WHERE id = ?";
+
+    if (!options.isAdminOrManager && userId) {
+        sql += " AND user_id = ?";
+        params.push(userId);
+    }
 
     const [result] = await db.execute(sql, params);
-    return result.affectedRows > 0;
+    return Boolean(result && Number(result.affectedRows) > 0);
 };
 
 module.exports = { insert, addItem, beginHistory, list, listAll, detail, updateStatus };

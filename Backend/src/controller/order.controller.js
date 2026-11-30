@@ -1,5 +1,13 @@
 const orderService = require("../services/order.service");
 
+const ALLOWED_STATUSES = [
+    "pending",
+    "confirmed",
+    "shipping",
+    "delivered",
+    "completed",
+    "cancelled",
+];
 
 const index = async (req, res) => {
     const pageValue = req.query.page;
@@ -49,6 +57,24 @@ const orderBody = (body = {}) => {
     return body;
 };
 
+const statusBody = (body = {}) => {
+    if (!body || typeof body !== "object") {
+        fail(400, "Dữ liệu trạng thái không hợp lệ");
+    }
+    const rawStatus = body.status ?? body.order_status;
+    const normalizedStatus = String(rawStatus || "").trim().toLowerCase();
+
+    if (!ALLOWED_STATUSES.includes(normalizedStatus)) {
+        fail(400, `Trạng thái không hợp lệ: ${rawStatus || ""}`);
+    }
+
+    return {
+        ...body,
+        status: normalizedStatus,
+        order_status: normalizedStatus,
+    };
+};
+
 const create = async (req, res) => {
     const data = await orderService.create(req.user.id, orderBody(req.body));
     res.status(201).json({ success: true, data });
@@ -94,17 +120,22 @@ const detail = async (req, res) => {
 
 const updateStatus = async (req, res, next) => {
     try {
+        const orderId = parseId(req.params.id);
+        const payload = statusBody(req.body);
         const userId = req.user?.id || req.userId;
         const data = await orderService.updateStatus(
             userId,
-            req.params.id,
-            req.body,
+            orderId,
+            payload,
             { isAdminOrManager: isStaff(req.user) }
         );
         res.json({ success: true, data });
     } catch (err) {
-        if (err.status === 404) {
-            return res.status(404).json({ message: err.message });
+        if (err.status) {
+            return res.status(err.status).json({
+                success: false,
+                message: err.message,
+            });
         }
         next(err);
     }

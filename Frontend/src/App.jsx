@@ -25,6 +25,7 @@ import ProductList from "./pages/ProductList.jsx";
 import ProductDetail from "./pages/ProductDetail.jsx";
 
 import Cart from "./pages/Cart.jsx";
+import Checkout from "./pages/Checkout.jsx";
 import Homepage from "./pages/homepage/Homepage.jsx";
 import Introduce from "./pages/Introduce/introduce.jsx";
 
@@ -32,10 +33,14 @@ import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import Dashboard from "./pages/manager/Dashboard.jsx";
 import ManagerProduct from "./pages/manager/ManagerProduct.jsx";
 import ProductForm from "./pages/manager/ProductForm.jsx";
-import ManageReviews from "./pages/manager/ManageReviews.jsx";
 import ManagerUser from "./pages/manager/ManagerUser.jsx";
 import ManagerOrders from "./pages/manager/ManagerOrders.jsx";
-import Checkout from "./pages/Checkout.jsx";
+import ManagerBrands from "./pages/manager/ManagerBrands.jsx";
+import ManagerCategories from "./pages/manager/ManagerCategories.jsx";
+import ManageReviews from "./pages/manager/ManageReviews.jsx";
+
+
+
 
 
 const primereact = {
@@ -92,9 +97,11 @@ const App = () => {
             <Route path="products" element={<ManagerProduct />} />
             <Route path="products/new" element={<ProductForm />} />
             <Route path="products/:id" element={<ProductForm />} />
-            <Route path="reviews" element={<ManageReviews />} />
             <Route path="users" element={<ManagerUser />} />
             <Route path="orders" element={<ManagerOrders />} />
+            <Route path="brands" element={<ManagerBrands />} />
+            <Route path="categories" element={<ManagerCategories />} />
+            <Route path="reviews" element={<ManageReviews />} />
           </Route>
         </Route>
       </Routes>

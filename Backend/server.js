@@ -30,6 +30,8 @@ app.use("/api/manager", require("./src/routes/manager.routes"));
 app.use("/api", require("./src/routes/public.routes"));
 app.use("/api/cart", require("./src/routes/cart.routes"));
 app.use("/api/orders", orderRoutes);
+app.use("/api/brands", require("./src/routes/brand.routes"));
+app.use("/api/categories", require("./src/routes/category.routes"));
 
 setInterval(
   () => {

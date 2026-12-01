@@ -32,11 +32,69 @@ const getItemImage = (item) =>
     item?.product?.image ||
     "";
 
+const getStoredUserEmail = () => {
+    try {
+        const raw = localStorage.getItem("user");
+        if (!raw) return "";
+        const parsed = JSON.parse(raw);
+        return String(
+            parsed?.email || parsed?.user?.email || parsed?.data?.email || "",
+        ).trim();
+    } catch {
+        return "";
+    }
+};
+
 const Checkout = () => {
     const location = useLocation();
     const navigate = useNavigate();
     const dispatch = useDispatch();
     const { user } = useUser() || {};
+
+    const [accountEmail, setAccountEmail] = useState(() =>
+        String(user?.email || getStoredUserEmail() || "").trim(),
+    );
+
+    useEffect(() => {
+        const directEmail = String(
+            user?.email || getStoredUserEmail() || "",
+        ).trim();
+        if (directEmail) {
+            setAccountEmail(directEmail);
+            return;
+        }
+
+        let ignore = false;
+        const fetchCurrentUserEmail = async () => {
+            const endpoints = [
+                "auth/me",
+                "users/profile",
+                "users/me",
+                user?.id ? `users/${user.id}` : null,
+            ].filter(Boolean);
+
+            for (const endpoint of endpoints) {
+                try {
+                    const res = await api.get(endpoint);
+                    const profile =
+                        res?.data?.data?.user ||
+                        res?.data?.user ||
+                        res?.data?.data ||
+                        res?.data;
+                    const fetchedEmail = String(profile?.email || "").trim();
+                    if (fetchedEmail) {
+                        if (!ignore) setAccountEmail(fetchedEmail);
+                        break;
+                    }
+                } catch { }
+            }
+        };
+
+        fetchCurrentUserEmail();
+        return () => {
+            ignore = true;
+        };
+    }, [user]);
 
     const cartStatus = useSelector((s) => s?.cart?.status ?? "idle");
     const cartItems = useSelector((s) => s?.cart?.items ?? []);
@@ -93,7 +151,7 @@ const Checkout = () => {
         fullName: user?.full_name || "",
         address: user?.address || "",
         phone: user?.phone || "",
-        email: user?.email || "",
+        email: accountEmail,
         note: "",
     });
     const [paymentMethod, setPaymentMethod] = useState("COD");
@@ -103,19 +161,19 @@ const Checkout = () => {
     const [orderSuccess, setOrderSuccess] = useState(null);
 
     useEffect(() => {
-        if (!user) return;
         setForm((prev) => ({
             ...prev,
-            fullName: prev.fullName || user.full_name || "",
-            address: prev.address || user.address || "",
-            phone: prev.phone || user.phone || "",
-            email: prev.email || user.email || "",
+            fullName: prev.fullName || user?.full_name || "",
+            address: prev.address || user?.address || "",
+            phone: prev.phone || user?.phone || "",
+            email: accountEmail,
         }));
-    }, [user]);
+    }, [user, accountEmail]);
 
     const hasItems = selectedItems.length > 0;
 
     const handleChange = (field) => (e) => {
+        if (field === "email") return;
         setForm((prev) => ({ ...prev, [field]: e.target.value }));
         if (errors[field]) {
             setErrors((prev) => ({ ...prev, [field]: "" }));
@@ -126,7 +184,7 @@ const Checkout = () => {
     const validate = () => {
         const newErrors = {};
         const phoneTrimmed = form.phone.trim();
-        const emailTrimmed = form.email.trim();
+        const emailTrimmed = accountEmail;
 
         if (!form.fullName.trim()) newErrors.fullName = "Vui lòng nhập họ và tên";
         if (!form.address.trim()) newErrors.address = "Vui lòng nhập địa chỉ";
@@ -138,7 +196,7 @@ const Checkout = () => {
         }
 
         if (emailTrimmed && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrimmed)) {
-            newErrors.email = "Địa chỉ email không hợp lệ";
+            newErrors.email = "Địa chỉ email tài khoản không hợp lệ";
         }
 
         if (!paymentMethod)
@@ -164,7 +222,7 @@ const Checkout = () => {
         setSubmitting(true);
         try {
             const fullNameTrimmed = form.fullName.trim();
-            const emailTrimmed = form.email.trim();
+            const emailTrimmed = accountEmail;
             const noteTrimmed = form.note.trim();
             const shopperName =
                 fullNameTrimmed || user?.full_name || user?.name || null;
@@ -337,9 +395,16 @@ const Checkout = () => {
                                 </label>
 
                                 <input
-                                    value={form.email}
-                                    onChange={handleChange("email")}
-                                    className="h-12 w-full rounded-lg border px-4 outline-none focus:border-[#6f4e37]"
+                                    type="email"
+                                    value={accountEmail}
+                                    readOnly
+                                    tabIndex={-1}
+                                    onChange={() => { }}
+                                    onKeyDown={(e) => e.preventDefault()}
+                                    onPaste={(e) => e.preventDefault()}
+                                    onCut={(e) => e.preventDefault()}
+                                    placeholder="Đang tải email tài khoản..."
+                                    className="h-12 w-full cursor-not-allowed select-none rounded-lg border border-gray-300 bg-gray-100 px-4 font-medium text-gray-800 outline-none"
                                 />
                                 {errors.email && (
                                     <p className="mt-1 text-sm text-red-500">{errors.email}</p>

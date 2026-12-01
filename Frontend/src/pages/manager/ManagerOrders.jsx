@@ -1,10 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
-import {
-  fetchManagerProducts,
-  fetchOptions,
-} from "../../redux/slices/managerProductSlice";
+import { fetchManagerProducts } from "../../redux/slices/managerProductSlice";
 import api from "../../util/axios";
 import { cld } from "../../util/image";
 import { formatVND } from "../../util/format";
@@ -13,6 +10,7 @@ import Pagination from "@/components/Panigation";
 import "@fortawesome/fontawesome-free/css/all.min.css";
 
 const LIMIT = 10;
+const API_MAX_LIMIT = 50;
 
 const ORDER_STATUSES = [
   { value: "pending", label: "Đang xử lý" },
@@ -23,23 +21,42 @@ const ORDER_STATUSES = [
   { value: "cancelled", label: "Đã hủy" },
 ];
 
+const DATE_RANGES = [
+  { value: "today", label: "Hôm nay", days: 1 },
+  { value: "3d", label: "3 ngày", days: 3 },
+  { value: "7d", label: "7 ngày", days: 7 },
+  { value: "30d", label: "30 ngày", days: 30 },
+];
+
 const SORTS = [
   { value: "newest", label: "Mới nhất" },
   { value: "name_asc", label: "Tên A đến Z" },
   { value: "name_desc", label: "Tên Z đến A" },
   { value: "price_asc", label: "Giá thấp đến cao" },
   { value: "price_desc", label: "Giá cao đến thấp" },
-  { value: "rating_desc", label: "Đánh giá cao nhất" },
 ];
 
 const getOrderStatus = (order) =>
-  String(order?.order_status || order?.status || "pending").toLowerCase();
+  String(order?.order_status || order?.status || "pending")
+    .trim()
+    .toLowerCase();
 
 const getStatusLabel = (status) =>
-  ORDER_STATUSES.find((s) => s.value === String(status || "").toLowerCase())
+  ORDER_STATUSES.find((s) => s.value === String(status || "").trim().toLowerCase())
     ?.label ||
   status ||
   "—";
+
+const getOrderDateRaw = (order) =>
+  order?.order_date ?? order?.created_at ?? order?.createdAt ?? null;
+
+const formatOrderDate = (order) => {
+  const raw = getOrderDateRaw(order);
+  if (!raw) return "—";
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return String(raw);
+  return d.toLocaleDateString("vi-VN");
+};
 
 const getOrderTotalRaw = (order) =>
   order?.total_amount ??
@@ -48,6 +65,79 @@ const getOrderTotalRaw = (order) =>
   order?.final_amount ??
   order?.amount ??
   null;
+
+const getOrderCustomerName = (order) =>
+  String(
+    order?.shoppers ||
+    order?.recipient_name ||
+    order?.user_name ||
+    "",
+  ).trim();
+
+const matchesDateRange = (order, rangeValue) => {
+  if (!rangeValue) return true;
+  const raw = getOrderDateRaw(order);
+  if (!raw) return false;
+  const orderDate = new Date(raw);
+  if (Number.isNaN(orderDate.getTime())) return false;
+
+  const now = new Date();
+  const startOfToday = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+  );
+
+  if (rangeValue === "today") {
+    const endOfToday = new Date(startOfToday);
+    endOfToday.setDate(endOfToday.getDate() + 1);
+    return orderDate >= startOfToday && orderDate < endOfToday;
+  }
+
+  const rangeConfig = DATE_RANGES.find((r) => r.value === rangeValue);
+  if (!rangeConfig) return true;
+
+  const cutoff = new Date(startOfToday);
+  cutoff.setDate(cutoff.getDate() - (rangeConfig.days - 1));
+  return orderDate >= cutoff;
+};
+
+const sortOrdersList = (list, sortKey) => {
+  const arr = [...list];
+  switch (sortKey) {
+    case "name_asc":
+      return arr.sort((a, b) =>
+        getOrderCustomerName(a).localeCompare(getOrderCustomerName(b), "vi", {
+          sensitivity: "base",
+        }),
+      );
+    case "name_desc":
+      return arr.sort((a, b) =>
+        getOrderCustomerName(b).localeCompare(getOrderCustomerName(a), "vi", {
+          sensitivity: "base",
+        }),
+      );
+    case "price_asc":
+      return arr.sort(
+        (a, b) =>
+          (Number(getOrderTotalRaw(a)) || 0) -
+          (Number(getOrderTotalRaw(b)) || 0),
+      );
+    case "price_desc":
+      return arr.sort(
+        (a, b) =>
+          (Number(getOrderTotalRaw(b)) || 0) -
+          (Number(getOrderTotalRaw(a)) || 0),
+      );
+    case "newest":
+    default:
+      return arr.sort((a, b) => {
+        const ta = new Date(getOrderDateRaw(a) || 0).getTime() || 0;
+        const tb = new Date(getOrderDateRaw(b) || 0).getTime() || 0;
+        return tb - ta;
+      });
+  }
+};
 
 const parseImageList = (rawImages) => {
   if (Array.isArray(rawImages)) return rawImages;
@@ -191,23 +281,70 @@ const matchesSearchKeyword = (order, rawKeyword) => {
   );
 };
 
+const extractOrdersPayload = (resData) => {
+  const root = resData ?? {};
+  const payload =
+    root?.data && typeof root.data === "object" && !Array.isArray(root.data)
+      ? root.data
+      : root;
+
+  const list = Array.isArray(payload?.items)
+    ? payload.items
+    : Array.isArray(payload?.orders)
+      ? payload.orders
+      : Array.isArray(payload?.rows)
+        ? payload.rows
+        : Array.isArray(payload)
+          ? payload
+          : Array.isArray(root?.data)
+            ? root.data
+            : [];
+
+  const totalFromApi =
+    payload?.total ??
+    payload?.totalItems ??
+    payload?.total_items ??
+    payload?.totalCount ??
+    payload?.total_count ??
+    payload?.count ??
+    payload?.pagination?.total ??
+    payload?.pagination?.totalItems ??
+    payload?.meta?.total ??
+    root?.total ??
+    root?.pagination?.total ??
+    root?.meta?.total;
+
+  const totalPagesFromApi =
+    payload?.totalPages ??
+    payload?.total_pages ??
+    payload?.lastPage ??
+    payload?.last_page ??
+    payload?.pagination?.totalPages ??
+    payload?.pagination?.total_pages ??
+    payload?.meta?.totalPages ??
+    payload?.meta?.total_pages ??
+    root?.totalPages ??
+    root?.total_pages;
+
+  return {
+    list,
+    totalFromApi: totalFromApi != null ? Number(totalFromApi) || 0 : null,
+    totalPagesFromApi:
+      totalPagesFromApi != null ? Number(totalPagesFromApi) || 1 : null,
+  };
+};
+
 export default function ManagerOrders() {
   const dispatch = useDispatch();
   const [params, setParams] = useSearchParams();
   const query = params.toString();
 
   const productList = useSelector((s) => s.managerProducts.list);
-  const { categories, brands } = useSelector((s) => s.managerProducts.options);
   const catalogProducts = Array.isArray(productList?.items)
     ? productList.items
     : [];
 
   const [keyword, setKeyword] = useState(params.get("q") || "");
-  const [price, setPrice] = useState({
-    min: params.get("min_price") || "",
-    max: params.get("max_price") || "",
-  });
-  const [filterError, setFilterError] = useState("");
   const [msg, setMsg] = useState({ type: "", text: "" });
 
   const [orders, setOrders] = useState([]);
@@ -296,108 +433,103 @@ export default function ManagerOrders() {
       const rawParams = Object.fromEntries(new URLSearchParams(query));
       const requestedPage = Math.max(1, Number(rawParams.page) || 1);
       const activeKeyword = String(rawParams.q || "").trim();
+      const activeStatus = String(rawParams.status || "").trim().toLowerCase();
+      const activeRange = String(rawParams.range || "").trim().toLowerCase();
+      const activeSort = String(rawParams.sort || "newest").trim().toLowerCase();
 
-      const requestParams = {
-        ...rawParams,
-        page: requestedPage,
-        limit: LIMIT,
-      };
-      Object.keys(requestParams).forEach((key) => {
-        if (requestParams[key] === "" || requestParams[key] == null) {
-          delete requestParams[key];
-        }
-      });
+      const hasAnyFilter =
+        Boolean(activeKeyword) ||
+        (Boolean(activeStatus) && activeStatus !== "all") ||
+        Boolean(activeRange);
 
-      const res = await api.get("orders", {
-        params: requestParams,
+      if (!hasAnyFilter) {
+        const res = await api.get("orders", {
+          params: {
+            page: requestedPage,
+            limit: LIMIT,
+            sort: activeSort,
+          },
+          signal,
+        });
+
+        const { list, totalFromApi, totalPagesFromApi } = extractOrdersPayload(
+          res?.data,
+        );
+        const sortedList = sortOrdersList(list, activeSort);
+        const total = totalFromApi != null ? totalFromApi : sortedList.length;
+        const totalPages = Math.max(
+          1,
+          totalPagesFromApi != null
+            ? totalPagesFromApi
+            : Math.ceil(total / LIMIT),
+        );
+
+        setOrders(sortedList);
+        setOrderPagination({
+          page: Math.min(requestedPage, totalPages),
+          totalPages,
+          total,
+        });
+        return;
+      }
+
+      const firstRes = await api.get("orders", {
+        params: {
+          page: 1,
+          limit: API_MAX_LIMIT,
+          sort: activeSort,
+        },
         signal,
       });
 
-      const root = res?.data ?? {};
-      const payload =
-        root?.data && typeof root.data === "object" && !Array.isArray(root.data)
-          ? root.data
-          : root;
+      const firstParsed = extractOrdersPayload(firstRes?.data);
+      let allOrders = [...firstParsed.list];
 
-      const rawList = Array.isArray(payload?.items)
-        ? payload.items
-        : Array.isArray(payload?.orders)
-          ? payload.orders
-          : Array.isArray(payload?.rows)
-            ? payload.rows
-            : Array.isArray(payload)
-              ? payload
-              : Array.isArray(root?.data)
-                ? root.data
-                : [];
+      const apiTotalPages =
+        firstParsed.totalPagesFromApi ??
+        (firstParsed.totalFromApi != null
+          ? Math.ceil(firstParsed.totalFromApi / API_MAX_LIMIT)
+          : 1);
 
-      const totalFromApi =
-        payload?.total ??
-        payload?.totalItems ??
-        payload?.total_items ??
-        payload?.totalCount ??
-        payload?.total_count ??
-        payload?.count ??
-        payload?.pagination?.total ??
-        payload?.pagination?.totalItems ??
-        payload?.meta?.total ??
-        root?.total ??
-        root?.pagination?.total ??
-        root?.meta?.total;
+      for (let p = 2; p <= apiTotalPages; p += 1) {
+        if (signal?.aborted) return;
+        const pageRes = await api.get("orders", {
+          params: {
+            page: p,
+            limit: API_MAX_LIMIT,
+            sort: activeSort,
+          },
+          signal,
+        });
+        const pageParsed = extractOrdersPayload(pageRes?.data);
+        if (pageParsed.list.length === 0) break;
+        allOrders = allOrders.concat(pageParsed.list);
+      }
 
-      const totalPagesFromApi =
-        payload?.totalPages ??
-        payload?.total_pages ??
-        payload?.lastPage ??
-        payload?.last_page ??
-        payload?.pagination?.totalPages ??
-        payload?.pagination?.total_pages ??
-        payload?.meta?.totalPages ??
-        payload?.meta?.total_pages ??
-        root?.totalPages ??
-        root?.total_pages;
+      const filteredList = allOrders.filter((ord) => {
+        const matchKw = activeKeyword
+          ? matchesSearchKeyword(ord, activeKeyword)
+          : true;
+        const matchSt =
+          activeStatus && activeStatus !== "all"
+            ? getOrderStatus(ord) === activeStatus
+            : true;
+        const matchDate = activeRange ? matchesDateRange(ord, activeRange) : true;
+        return matchKw && matchSt && matchDate;
+      });
 
-      const isFullUnpaginatedArray =
-        rawList.length > LIMIT && totalFromApi == null && totalPagesFromApi == null;
-
-      const filteredList = activeKeyword
-        ? rawList.filter((ord) => matchesSearchKeyword(ord, activeKeyword))
-        : rawList;
-
-      const isClientFiltered =
-        activeKeyword &&
-        totalFromApi != null &&
-        filteredList.length !== rawList.length;
-
-      const total = isClientFiltered
-        ? filteredList.length
-        : totalFromApi != null
-          ? Number(totalFromApi) || 0
-          : filteredList.length;
-
-      const totalPages = Math.max(
-        1,
-        !isClientFiltered && totalPagesFromApi != null
-          ? Number(totalPagesFromApi) || 1
-          : Math.ceil(total / LIMIT),
-      );
-
+      const sortedList = sortOrdersList(filteredList, activeSort);
+      const total = sortedList.length;
+      const totalPages = Math.max(1, Math.ceil(total / LIMIT));
       const safePage = Math.min(Math.max(1, requestedPage), totalPages);
-
-      const visibleOrders = isFullUnpaginatedArray
-        ? filteredList.slice((safePage - 1) * LIMIT, safePage * LIMIT)
-        : filteredList;
+      const visibleOrders = sortedList.slice(
+        (safePage - 1) * LIMIT,
+        safePage * LIMIT,
+      );
 
       setOrders(visibleOrders);
       setOrderPagination({
-        page:
-          Number(
-            payload?.page ??
-            payload?.currentPage ??
-            payload?.current_page ??
-            payload?.pagination?.page ??
-            safePage,
-          ) || safePage,
+        page: safePage,
         totalPages,
         total,
       });
@@ -545,25 +677,16 @@ export default function ManagerOrders() {
   }, [query]);
 
   useEffect(() => {
-    dispatch(fetchOptions());
-  }, [dispatch]);
-
-  const loadProductsCatalog = () =>
     dispatch(
       fetchManagerProducts({
         limit: 100,
       }),
     );
-
-  useEffect(() => {
-    loadProductsCatalog();
   }, [dispatch]);
 
   useEffect(() => {
     const p = new URLSearchParams(query);
     setKeyword(p.get("q") || "");
-    setPrice({ min: p.get("min_price") || "", max: p.get("max_price") || "" });
-    setFilterError("");
   }, [query]);
 
   const update = (patch) => {
@@ -583,20 +706,6 @@ export default function ManagerOrders() {
   const handleClearSearch = () => {
     setKeyword("");
     update({ q: "" });
-  };
-
-  const applyPrice = () => {
-    const min = price.min === "" ? null : Number(price.min);
-    const max = price.max === "" ? null : Number(price.max);
-    if (
-      (min !== null && (Number.isNaN(min) || min < 0)) ||
-      (max !== null && (Number.isNaN(max) || max < 0))
-    )
-      return setFilterError("Giá phải là số không âm");
-    if (min !== null && max !== null && min > max)
-      return setFilterError("Giá thấp nhất không được lớn hơn giá cao nhất");
-    setFilterError("");
-    update({ min_price: price.min, max_price: price.max });
   };
 
   const hasFilter = [...params.keys()].some((k) => k !== "page");
@@ -651,27 +760,14 @@ export default function ManagerOrders() {
         </select>
 
         <select
-          value={params.get("category_id") || ""}
-          onChange={(e) => update({ category_id: e.target.value })}
+          value={params.get("range") || ""}
+          onChange={(e) => update({ range: e.target.value })}
           className="rounded border px-3 py-2"
         >
-          <option value="">Tất cả danh mục</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-
-        <select
-          value={params.get("brand_id") || ""}
-          onChange={(e) => update({ brand_id: e.target.value })}
-          className="rounded border px-3 py-2"
-        >
-          <option value="">Tất cả thương hiệu</option>
-          {brands.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name}
+          <option value="">Tất cả đơn hàng</option>
+          {DATE_RANGES.map((r) => (
+            <option key={r.value} value={r.value}>
+              {r.label}
             </option>
           ))}
         </select>
@@ -688,32 +784,6 @@ export default function ManagerOrders() {
           ))}
         </select>
 
-        <div className="flex items-center gap-1">
-          <input
-            type="number"
-            min="0"
-            placeholder="Giá từ"
-            value={price.min}
-            onChange={(e) => setPrice({ ...price, min: e.target.value })}
-            className="w-28 rounded border px-2 py-2"
-          />
-          <span>–</span>
-          <input
-            type="number"
-            min="0"
-            placeholder="đến"
-            value={price.max}
-            onChange={(e) => setPrice({ ...price, max: e.target.value })}
-            className="w-28 rounded border px-2 py-2"
-          />
-          <button
-            onClick={applyPrice}
-            className="rounded bg-amber-900 px-3 py-2 text-white"
-          >
-            Lọc giá
-          </button>
-        </div>
-
         {hasFilter && (
           <button
             onClick={() => setParams({})}
@@ -727,7 +797,6 @@ export default function ManagerOrders() {
         </span>
       </div>
 
-      <Notice type="error">{filterError}</Notice>
       <Notice type={msg.type}>{msg.text}</Notice>
       {ordersError && (
         <p className="mb-3 text-red-600">
@@ -750,6 +819,7 @@ export default function ManagerOrders() {
               <th className="p-3">Địa chỉ</th>
               <th className="p-3">Email</th>
               <th className="p-3">Ghi chú</th>
+              <th className="p-3">Ngày đặt</th>
               <th className="p-3">Tổng tiền</th>
               <th className="p-3">Trạng thái</th>
               <th className="p-3 text-right">Thao tác</th>
@@ -758,7 +828,7 @@ export default function ManagerOrders() {
           <tbody>
             {orders.length === 0 && !ordersLoading && (
               <tr>
-                <td colSpan="9" className="p-6 text-center text-stone-500">
+                <td colSpan="10" className="p-6 text-center text-stone-500">
                   Không có đơn hàng
                 </td>
               </tr>
@@ -787,6 +857,9 @@ export default function ManagerOrders() {
                     {order.shoppping_email || order.shopping_email || "—"}
                   </td>
                   <td className="p-3">{order.shopping_notes || "—"}</td>
+                  <td className="p-3 whitespace-nowrap">
+                    {formatOrderDate(order)}
+                  </td>
                   <td className="p-3">
                     {totalVal == null ? "—" : formatVND(totalVal)}
                   </td>
@@ -873,6 +946,9 @@ export default function ManagerOrders() {
               </p>
               <p>
                 <b>Ghi chú:</b> {selectedOrder.shopping_notes || "—"}
+              </p>
+              <p>
+                <b>Ngày đặt:</b> {formatOrderDate(selectedOrder)}
               </p>
               <p>
                 <b>Tổng tiền:</b>{" "}

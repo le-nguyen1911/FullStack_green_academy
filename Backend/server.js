@@ -47,6 +47,10 @@ app.use(helmet({ crossOriginResourcePolicy: false }));
 app.use(express.json());
 app.use(cookieParser());
 
+app.get("/api/health", (req, res) => {
+  res.json({ status: "ok" });
+});
+
 app.use("/api/auth", require("./src/routes/auth.routes"));
 app.use("/api/admin", require("./src/routes/admin.routes"));
 app.use("/api/manager", require("./src/routes/manager.routes"));
@@ -55,10 +59,6 @@ app.use("/api/cart", require("./src/routes/cart.routes"));
 app.use("/api/orders", orderRoutes);
 app.use("/api/brands", require("./src/routes/brand.routes"));
 app.use("/api/categories", require("./src/routes/category.routes"));
-
-app.get("/api/health", (req, res) => {
-  res.json({ status: "ok" });
-});
 
 app.use((req, res) => {
   res.status(404).json({

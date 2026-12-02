@@ -30,7 +30,7 @@ jobs:
         run: npm ci
 
       - name: Check Backend
-        run: node --check src/server.js
+        run: node --check server.js
 
   frontend:
     name: Frontend Build

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Link, Outlet, useLocation } from "react-router-dom";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import "primeicons/primeicons.css";
 import styles from "../main/LayoutMain.module.css";
 import { Breadcrumb } from "@primereact/ui/breadcrumb";
@@ -21,63 +21,88 @@ import brand6 from "../../assets/logobranchs/brand6.png";
 import brand7 from "../../assets/logobranchs/brand7.png";
 import brand8 from "../../assets/logobranchs/brand8.png";
 import brand9 from "../../assets/logobranchs/brand9.png";
-import { Library } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 import { fetchCart } from "../../redux/slices/cartSlice";
 import { useAuth } from "@/hooks/useAuth";
 
+const NAV_ITEMS = [
+  { path: "/introduce", label: "GIỚI THIỆU" },
+  { path: "/products", label: "SẢN PHẨM" },
+  { path: "/news", label: "TIN TỨC" },
+  { path: "/contact", label: "LIÊN HỆ" },
+];
+
+const BRAND_IMAGES = [
+  { id: 1, image: brand1 },
+  { id: 2, image: brand2 },
+  { id: 3, image: brand3 },
+  { id: 4, image: brand4 },
+  { id: 5, image: brand5 },
+  { id: 6, image: brand6 },
+  { id: 7, image: brand7 },
+  { id: 8, image: brand8 },
+  { id: 9, image: brand9 },
+];
+
+const useIsMobile = (breakpoint = 768) => {
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth < breakpoint : false,
+  );
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia(`(max-width: ${breakpoint - 1}px)`);
+    const handleChange = () => setIsMobile(mediaQuery.matches);
+
+    handleChange();
+    mediaQuery.addEventListener("change", handleChange);
+    return () => mediaQuery.removeEventListener("change", handleChange);
+  }, [breakpoint]);
+
+  return isMobile;
+};
 
 const LayoutMain = () => {
+  const isMobile = useIsMobile(768);
   const { user } = useAuth();
   const [showMenu, setShowMenu] = useState(true);
   const dispatch = useDispatch();
+  const navigate = useNavigate();
   const lastScroll = useRef(0);
   const [transparent, setTransparent] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const totalQuantity = useSelector((state) => state.cart.totalQuantity);
-  const closeMenu = () => setMenuOpen(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [brandPage, setBrandPage] = useState(0);
+  const totalQuantity = useSelector((state) => state.cart.totalQuantity || 0);
   const location = useLocation();
   const isHomePage = location.pathname === "/";
   const { breadcrumbs = [], setBreadcrumbs } = useBreadcrumb();
 
+  const closeMenu = () => setMenuOpen(false);
+  const formattedQuantity = totalQuantity > 99 ? "99+" : totalQuantity;
+
   const isTransparentHeader = isHomePage && transparent;
   const textColor = isTransparentHeader ? "#fff" : "#000";
 
-  const brandImages = [
-    { id: 1, image: brand1 },
-    { id: 2, image: brand2 },
-    { id: 3, image: brand3 },
-    { id: 4, image: brand4 },
-    { id: 5, image: brand5 },
-    { id: 6, image: brand6 },
-    { id: 6, image: brand7 },
-    { id: 6, image: brand8 },
-    { id: 6, image: brand9 },
-  ];
+  const brandSlidesPerPage = isMobile ? 4 : 5;
+  const totalBrandPages = Math.max(
+    1,
+    Math.ceil(BRAND_IMAGES.length / brandSlidesPerPage),
+  );
+
+  const brandDragState = useRef({ active: false, startX: 0 });
+
+  useEffect(() => {
+    if (brandPage >= totalBrandPages) {
+      setBrandPage(0);
+    }
+  }, [brandPage, totalBrandPages]);
+
   useEffect(() => {
     if (user) {
       dispatch(fetchCart());
     }
   }, [user, dispatch]);
-  const brandTemplate = (brand) => {
-    return (
-      <div className="d-flex align-items-center justify-content-center px-4 py-3">
-        <img
-          src={brand.image}
-          alt="Brand Logo"
-          style={{
-            maxHeight: "45px",
-            width: "auto",
-            objectFit: "contain",
-            userSelect: "none",
-            pointerEvents: "none",
-            filter: "brightness(0)",
-          }}
-        />
-      </div>
-    );
-  };
 
   useEffect(() => {
     const handleScroll = () => {
@@ -87,9 +112,58 @@ const LayoutMain = () => {
       lastScroll.current = currentScroll;
     };
 
-    window.addEventListener("scroll", handleScroll);
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    const trimmed = searchQuery.trim();
+    setSearchOpen(false);
+    navigate(
+      trimmed ? `/products?search=${encodeURIComponent(trimmed)}` : "/products",
+    );
+  };
+
+  const handleBrandMouseDown = (e) => {
+    brandDragState.current = { active: true, startX: e.clientX };
+  };
+
+  const handleBrandMouseUpOrLeave = (e) => {
+    if (!brandDragState.current.active) return;
+    const diffX = e.clientX - brandDragState.current.startX;
+    brandDragState.current.active = false;
+
+    if (diffX < -35) {
+      setBrandPage((prev) => (prev + 1) % totalBrandPages);
+    } else if (diffX > 35) {
+      setBrandPage((prev) => (prev - 1 + totalBrandPages) % totalBrandPages);
+    }
+  };
+
+  const brandTemplate = (brand) => (
+    <div
+      className="d-flex align-items-center justify-content-center"
+      style={{
+        padding: isMobile ? "8px 6px" : "12px 16px",
+        height: "100%",
+      }}
+    >
+      <img
+        src={brand.image}
+        alt={`Brand ${brand.id}`}
+        style={{
+          maxHeight: isMobile ? "34px" : "45px",
+          maxWidth: "100%",
+          width: "auto",
+          objectFit: "contain",
+          userSelect: "none",
+          pointerEvents: "none",
+          filter: "brightness(0)",
+        }}
+      />
+    </div>
+  );
 
   return (
     <>
@@ -109,7 +183,7 @@ const LayoutMain = () => {
         }}
       >
         <nav
-          className="container-fluid py-3"
+          className="container-fluid py-2 py-lg-3"
           style={{
             backgroundColor: isTransparentHeader ? "transparent" : "#fff",
             borderBottom: isTransparentHeader ? "none" : "1px solid #dee2e6",
@@ -120,39 +194,38 @@ const LayoutMain = () => {
             {/* Desktop Menu */}
             <div className="row align-items-center d-none d-lg-flex">
               <div className="col-4">
-                <ul className="nav gap-4 fw-semibold">
-                  {["introduce", "products", "news", "contact"].map(
-                    (path, idx) => {
-                      const labels = [
-                        "GIỚI THIỆU",
-                        "SẢN PHẨM",
-                        "TIN TỨC",
-                        "LIÊN HỆ",
-                      ];
-                      return (
-                        <li key={path}>
-                          <Link
-                            to={`/${path}`}
-                            className="nav-link p-0"
-                            style={{ color: textColor }}
-                          >
-                            {labels[idx]}
-                          </Link>
-                        </li>
-                      );
-                    },
-                  )}
+                <ul className="nav gap-4 fw-semibold mb-0">
+                  {NAV_ITEMS.map((item) => {
+                    const isActive = location.pathname === item.path;
+                    return (
+                      <li key={item.path}>
+                        <Link
+                          to={item.path}
+                          className="nav-link p-0 text-nowrap"
+                          style={{
+                            color: textColor,
+                            textDecoration: isActive ? "underline" : "none",
+                            textUnderlineOffset: "6px",
+                          }}
+                        >
+                          {item.label}
+                        </Link>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
 
               {/* Logo */}
               <div className="col-4 text-center">
-                <Link to="/">
+                <Link to="/" className="d-inline-block">
                   <img
                     src={logoImg}
                     className="img-fluid"
                     style={{
-                      width: "170px",
+                      width: "160px",
+                      maxHeight: "56px",
+                      objectFit: "contain",
                       filter: isTransparentHeader
                         ? "brightness(0) invert(1)"
                         : "none",
@@ -166,46 +239,70 @@ const LayoutMain = () => {
               {/* Right Actions */}
               <div className="col-4">
                 <div className="d-flex justify-content-end align-items-center gap-4">
-                  <div
-                    className="d-flex align-items-center"
-                    style={{ borderBottom: `1px solid ${textColor}` }}
+                  <form
+                    onSubmit={handleSearchSubmit}
+                    className="d-flex align-items-center pb-1"
+                    style={{
+                      borderBottom: `1px solid ${textColor}`,
+                      width: "180px",
+                    }}
                   >
                     <input
                       type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Tìm kiếm"
-                      className="border-0 shadow-none"
+                      className="border-0 shadow-none w-100"
                       style={{
                         background: "transparent",
                         color: textColor,
                         outline: "none",
+                        fontSize: "14px",
                       }}
                     />
-                    <i
-                      className="pi pi-search ms-2"
+                    <button
+                      type="submit"
+                      aria-label="Tìm kiếm"
+                      className="btn p-0 border-0 bg-transparent d-flex align-items-center"
                       style={{ color: textColor }}
-                    ></i>
-                  </div>
+                    >
+                      <i className="pi pi-search ms-2"></i>
+                    </button>
+                  </form>
 
-                  <Link to="/wishlist" style={{ color: textColor }}>
+                  <Link
+                    to="/wishlist"
+                    aria-label="Yêu thích"
+                    className="d-inline-flex align-items-center"
+                    style={{ color: textColor }}
+                  >
                     <i className="pi pi-heart fs-5"></i>
                   </Link>
-                  <Link to="/account" style={{ color: textColor }}>
+
+                  <Link
+                    to="/account"
+                    aria-label="Tài khoản"
+                    className="d-inline-flex align-items-center"
+                    style={{ color: textColor }}
+                  >
                     <i className="pi pi-user fs-5"></i>
                   </Link>
 
-                  <Link to="/cart">
-                    <span
-                      className="relative inline-flex"
-                      style={{ color: textColor }}
-                    >
-                      <i className="pi pi-shopping-cart text-xl!"></i>
-
-                      {totalQuantity > 0 && (
-                        <span className="absolute -top-2 -right-2 min-w-5 h-5 px-1 rounded-full flex items-center justify-center bg-warning text-dark text-xs font-bold">
-                          {totalQuantity > 99 ? "99+" : totalQuantity}
-                        </span>
-                      )}
-                    </span>
+                  <Link
+                    to="/cart"
+                    aria-label="Giỏ hàng"
+                    className="position-relative d-inline-flex align-items-center text-decoration-none"
+                    style={{ color: textColor }}
+                  >
+                    <i className="pi pi-shopping-cart fs-5"></i>
+                    {totalQuantity > 0 && (
+                      <span
+                        className="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-warning text-dark fw-bold"
+                        style={{ fontSize: "10px" }}
+                      >
+                        {formattedQuantity}
+                      </span>
+                    )}
                   </Link>
                 </div>
               </div>
@@ -215,12 +312,13 @@ const LayoutMain = () => {
             <div className="d-flex d-lg-none align-items-center justify-content-between py-1">
               <button
                 type="button"
+                aria-label="Menu"
                 onClick={() => {
                   setMenuOpen(!menuOpen);
                   setSearchOpen(false);
                 }}
-                className="btn border-0 d-flex h-10 w-10 align-items-center justify-content-center rounded p-0"
-                style={{ color: textColor }}
+                className="btn border-0 d-flex align-items-center justify-content-center rounded p-0"
+                style={{ width: "40px", height: "40px", color: textColor }}
               >
                 <i className={`pi ${menuOpen ? "pi-times" : "pi-bars"} fs-4`} />
               </button>
@@ -231,12 +329,15 @@ const LayoutMain = () => {
                   closeMenu();
                   setSearchOpen(false);
                 }}
+                className="d-inline-flex align-items-center"
               >
                 <img
                   src={logoImg}
                   className="img-fluid"
                   style={{
                     width: "130px",
+                    maxHeight: "46px",
+                    objectFit: "contain",
                     filter: isTransparentHeader
                       ? "brightness(0) invert(1)"
                       : "none",
@@ -248,34 +349,33 @@ const LayoutMain = () => {
 
               <Link
                 to="/cart"
+                aria-label="Giỏ hàng"
                 className="position-relative text-decoration-none d-flex align-items-center justify-content-center"
                 style={{ width: "40px", height: "40px", color: textColor }}
               >
                 <i className="pi pi-shopping-cart fs-5" />
-                <span
-                  className="position-absolute top-25 start-75 translate-middle badge rounded-pill bg-warning text-dark"
-                  style={{ fontSize: "10px" }}
-                >
-                  0
-                </span>
+                {totalQuantity > 0 && (
+                  <span
+                    className="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-warning text-dark fw-bold"
+                    style={{ fontSize: "10px" }}
+                  >
+                    {formattedQuantity}
+                  </span>
+                )}
               </Link>
             </div>
 
             {/* Mobile Dropdown Menu */}
             {menuOpen && (
-              <div className="d-lg-none border-top mt-2 pt-3 pb-2 bg-white shadow-sm rounded px-2">
-                <ul className="nav flex-column gap-2 fw-semibold">
-                  {[
-                    { to: "/gioi-thieu", label: "GIỚI THIỆU" },
-                    { to: "/products", label: "SẢN PHẨM" },
-                    { to: "/tin-tuc", label: "TIN TỨC" },
-                    { to: "/lien-he", label: "LIÊN HỆ" },
-                  ].map((item, index, arr) => (
-                    <li key={item.to}>
+              <div className="d-lg-none border-top mt-2 pt-2 pb-2 bg-white shadow-sm rounded px-3">
+                <ul className="nav flex-column gap-1 fw-semibold mb-0">
+                  {NAV_ITEMS.map((item, index) => (
+                    <li key={item.path}>
                       <Link
-                        to={item.to}
+                        to={item.path}
                         onClick={closeMenu}
-                        className={`nav-link text-dark py-2 ${index !== arr.length - 1 ? "border-bottom" : ""}`}
+                        className={`nav-link text-dark py-2 ${index !== NAV_ITEMS.length - 1 ? "border-bottom" : ""
+                          }`}
                       >
                         {item.label}
                       </Link>
@@ -289,61 +389,64 @@ const LayoutMain = () => {
 
         {/* POPUP TÌM KIẾM CHO MOBILE */}
         {searchOpen && (
-          <div className="d-lg-none bg-white border-bottom shadow-sm p-3 position-relative animate__animated animate__fadeIn">
+          <div className="d-lg-none bg-white border-bottom shadow-sm p-3">
             <div className="d-flex justify-content-between align-items-center mb-2">
-              <span className="fw-bold fs-5 mx-auto">Tìm kiếm sản phẩm</span>
+              <span className="fw-bold fs-6 mx-auto">Tìm kiếm sản phẩm</span>
               <button
+                type="button"
+                aria-label="Đóng tìm kiếm"
                 onClick={() => setSearchOpen(false)}
-                className="btn btn-light border-0 p-2 rounded-circle"
-                style={{ width: "35px", height: "35px" }}
+                className="btn btn-light border-0 p-1 rounded-circle d-flex align-items-center justify-content-center"
+                style={{ width: "32px", height: "32px" }}
               >
                 <i className="pi pi-times"></i>
               </button>
             </div>
 
-            <div className="input-group border rounded px-2 py-1 mb-2 bg-light align-items-center">
+            <form
+              onSubmit={handleSearchSubmit}
+              className="input-group border rounded px-2 py-1 mb-2 bg-light align-items-center"
+            >
               <input
                 type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Nhập tìm kiếm..."
                 className="form-control border-0 shadow-none bg-transparent"
               />
-              <i className="pi pi-search text-muted me-2"></i>
-            </div>
+              <button
+                type="submit"
+                aria-label="Xác nhận tìm kiếm"
+                className="btn border-0 bg-transparent text-muted px-2"
+              >
+                <i className="pi pi-search"></i>
+              </button>
+            </form>
 
             <div
-              className="d-flex align-items-center gap-2 text-muted"
-              style={{ fontSize: "14px" }}
+              className="d-flex flex-wrap align-items-center gap-2 text-muted"
+              style={{ fontSize: "13px" }}
             >
-              <span className="text-dark fw-semibold">Sản phẩm bán chạy</span>
-              <Link
-                to="/products"
-                onClick={() => setSearchOpen(false)}
-                className="text-decoration-underline text-primary"
-              >
-                Cà phê
-              </Link>
-              <Link
-                to="/products"
-                onClick={() => setSearchOpen(false)}
-                className="text-decoration-underline text-primary"
-              >
-                Nguyên chất
-              </Link>
-              <Link
-                to="/products"
-                onClick={() => setSearchOpen(false)}
-                className="text-decoration-underline text-primary"
-              >
-                Rang xay
-              </Link>
+              <span className="text-dark fw-semibold">Sản phẩm bán chạy:</span>
+              {["Cà phê", "Nguyên chất", "Rang xay"].map((tag) => (
+                <Link
+                  key={tag}
+                  to={`/products?search=${encodeURIComponent(tag)}`}
+                  onClick={() => setSearchOpen(false)}
+                  className="text-decoration-underline text-primary"
+                >
+                  {tag}
+                </Link>
+              ))}
             </div>
           </div>
         )}
       </header>
 
-      {!isHomePage && <main style={{ height: "90px" }} />}
+      {/* Khoảng đệm tránh header fixed che nội dung trang con */}
+      {!isHomePage && <div style={{ height: "104px" }} />}
 
-      {!isHomePage && (
+      {!isHomePage && breadcrumbs.length > 0 && (
         <div
           className="breadcrumb-container d-block d-lg-none"
           style={{ margin: "10px 0" }}
@@ -358,7 +461,7 @@ const LayoutMain = () => {
                 </Breadcrumb.Item>
 
                 {breadcrumbs.map((item, index) => (
-                  <React.Fragment key={`${item.url}-${index}`}>
+                  <React.Fragment key={`${item.url || item.label}-${index}`}>
                     <Breadcrumb.Separator />
 
                     <Breadcrumb.Item>
@@ -382,18 +485,40 @@ const LayoutMain = () => {
           background:
             "linear-gradient(rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.85)), url('https://chapelyard.co.uk/wp-content/uploads/2025/02/cafe-dereham.png') center/cover no-repeat",
           margin: 0,
-          paddingBottom: "20px",
+          paddingBottom: isMobile ? "76px" : "20px",
         }}
       >
         <div
-          className="py-4 border-bottom border-secondary border-opacity-25"
-          style={{ backgroundColor: "#e9e3dc" }}
+          className="py-3 py-md-4 border-bottom border-secondary border-opacity-25"
+          style={{
+            backgroundColor: "#e9e3dc",
+            cursor: "grab",
+            userSelect: "none",
+          }}
+          onMouseDown={handleBrandMouseDown}
+          onMouseUp={handleBrandMouseUpOrLeave}
+          onMouseLeave={handleBrandMouseUpOrLeave}
         >
           <div className="container">
-            <Carousel.Root align="start" loop slidesPerPage={5}>
+            <Carousel.Root
+              key={isMobile ? "brand-mobile-4" : "brand-desktop-5"}
+              align="start"
+              loop
+              slidesPerPage={brandSlidesPerPage}
+              spacing={isMobile ? 8 : 16}
+              page={brandPage}
+              onPageChange={(e) => {
+                const nextPage = typeof e === "number" ? e : e?.page;
+                if (typeof nextPage === "number" && !Number.isNaN(nextPage)) {
+                  setBrandPage(
+                    Math.min(Math.max(0, nextPage), totalBrandPages - 1),
+                  );
+                }
+              }}
+            >
               <Carousel.Content>
-                {brandImages.map((brand, index) => (
-                  <Carousel.Item key={`${brand.id}-${index}`}>
+                {BRAND_IMAGES.map((brand) => (
+                  <Carousel.Item key={brand.id}>
                     {brandTemplate(brand)}
                   </Carousel.Item>
                 ))}
@@ -457,6 +582,7 @@ const LayoutMain = () => {
                 ))}
               </ul>
             </div>
+
             <div className="footer-col col-lg-2 col-md-4 col-6 mb-4 mb-lg-0">
               <h3
                 style={{
@@ -529,20 +655,28 @@ const LayoutMain = () => {
               >
                 Đăng ký ngay để nhận các tin tức khuyến mãi mới nhất.
               </p>
-              <div className="newsletter input-group mb-3">
+              <form
+                onSubmit={(e) => e.preventDefault()}
+                className="newsletter input-group mb-3"
+              >
                 <input
                   type="email"
                   className="form-control"
                   placeholder="Nhập email"
                   style={{ fontSize: "14px" }}
                 />
-                <button className="btn btn-dark" style={{ fontSize: "14px" }}>
+                <button
+                  type="submit"
+                  className="btn btn-dark"
+                  style={{ fontSize: "14px" }}
+                >
                   ĐĂNG KÝ
                 </button>
-              </div>
+              </form>
               <div className="social d-flex gap-3 justify-content-center justify-content-lg-start mt-3">
                 <a
                   href="#"
+                  aria-label="Facebook"
                   className="text-white text-decoration-none bg-dark border border-secondary rounded-circle d-flex align-items-center justify-content-center"
                   style={{ width: "36px", height: "36px" }}
                 >
@@ -550,6 +684,7 @@ const LayoutMain = () => {
                 </a>
                 <a
                   href="#"
+                  aria-label="Instagram"
                   className="text-white text-decoration-none bg-dark border border-secondary rounded-circle d-flex align-items-center justify-content-center"
                   style={{ width: "36px", height: "36px" }}
                 >
@@ -557,6 +692,7 @@ const LayoutMain = () => {
                 </a>
                 <a
                   href="#"
+                  aria-label="YouTube"
                   className="text-white text-decoration-none bg-dark border border-secondary rounded-circle d-flex align-items-center justify-content-center"
                   style={{ width: "36px", height: "36px" }}
                 >
@@ -595,6 +731,7 @@ const LayoutMain = () => {
           </div>
           <div className="col p-0">
             <button
+              type="button"
               onClick={() => {
                 setSearchOpen(!searchOpen);
                 setMenuOpen(false);

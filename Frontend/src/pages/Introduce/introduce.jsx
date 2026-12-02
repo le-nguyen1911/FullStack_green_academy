@@ -15,7 +15,7 @@ const Introduce = () => {
 
                         <p>
                             Chúng tôi là điểm đến lý tưởng cho những người yêu cà phê,
-                            văn võ và nhiều sản phẩm khác. Với cam kết mang đến sự đa789
+                            văn võ và nhiều sản phẩm khác. Với cam kết mang đến sự đa
 
                             dạng và chất lượng, cửa hàng của chúng tôi không chỉ là nơi
                             để thưởng thức hương vị đặc biệt của cà phê mà còn là điểm

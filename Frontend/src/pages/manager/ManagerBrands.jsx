@@ -207,18 +207,29 @@ const runWithFallback = async (attempts) => {
 
 const uploadBrandLogoFile = async (file) => {
     const formData = new FormData();
-    formData.append("file", file);
-    formData.append("image", file);
-    formData.append("logo", file);
+    formData.append("images", file);
+    formData.append("folder", "brands");
 
-    const res = await runWithFallback(
-        ["upload", "uploads", "upload/image", "brands/upload"].map((endpoint) => () =>
-            api.post(endpoint, formData, { headers: { "Content-Type": "multipart/form-data" } }),
-        ),
-    );
-    const data = res?.data?.data ?? res?.data ?? {};
-    const url = data?.url || data?.secure_url || data?.logo_url || data?.image_url || data?.public_id || "";
-    if (!url) throw new Error("Không thể tải ảnh logo lên máy chủ");
+    const res = await api.post("manager/uploads/images", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+    });
+
+    const payload = res?.data?.data ?? res?.data ?? {};
+    const firstItem = Array.isArray(payload)
+        ? payload[0]
+        : Array.isArray(payload?.images)
+            ? payload.images[0]
+            : payload;
+
+    const url =
+        typeof firstItem === "string"
+            ? firstItem
+            : firstItem?.url || firstItem?.secure_url || payload?.url || "";
+
+    if (!url) {
+        throw new Error("Không lấy được URL ảnh sau khi tải lên");
+    }
+
     return String(url);
 };
 

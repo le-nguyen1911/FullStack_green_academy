@@ -11,21 +11,39 @@ const orderRoutes = require("./src/routes/order.routes");
 
 const app = express();
 
+// Vercel chạy sau proxy
+app.set("trust proxy", 1);
+
 const allowedOrigins = [
   "http://localhost:5173",
   "https://full-stack-green-academy.vercel.app",
+  // preview deployments của Vercel (xóa dòng này nếu không cần)
+  /^https:\/\/full-stack-green-academy-.*\.vercel\.app$/,
 ];
 
-app.use(
-  cors({
-    origin: allowedOrigins,
-    credentials: true,
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
-  }),
-);
+const corsOptions = {
+  origin: (origin, callback) => {
+    // Cho phép request không có origin (Postman, server-to-server)
+    if (!origin) return callback(null, true);
 
-app.use(helmet());
+    const ok = allowedOrigins.some((o) =>
+      o instanceof RegExp ? o.test(origin) : o === origin,
+    );
+
+    // Trả false thay vì throw Error để không bị 500 mất header CORS
+    return callback(null, ok);
+  },
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+  optionsSuccessStatus: 204,
+};
+
+// CORS phải đặt TRƯỚC mọi middleware khác.
+// cors() tự trả lời preflight OPTIONS nên không cần app.options("*").
+app.use(cors(corsOptions));
+
+app.use(helmet({ crossOriginResourcePolicy: false }));
 app.use(express.json());
 app.use(cookieParser());
 

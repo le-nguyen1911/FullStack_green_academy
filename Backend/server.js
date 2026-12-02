@@ -56,6 +56,10 @@ app.use("/api/orders", orderRoutes);
 app.use("/api/brands", require("./src/routes/brand.routes"));
 app.use("/api/categories", require("./src/routes/category.routes"));
 
+app.get("/api/health", (req, res) => {
+  res.json({ status: "ok" });
+});
+
 app.use((req, res) => {
   res.status(404).json({
     success: false,

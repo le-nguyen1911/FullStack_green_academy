@@ -42,7 +42,7 @@ const corsOptions = {
 // CORS phải đặt TRƯỚC mọi middleware khác.
 // cors() tự trả lời preflight OPTIONS nên không cần app.options("*").
 app.use(cors(corsOptions));
-
+app.options("*", cors(corsOptions));
 app.use(helmet({ crossOriginResourcePolicy: false }));
 app.use(express.json());
 app.use(cookieParser());

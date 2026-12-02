@@ -40,7 +40,7 @@ const buildWhereClause = ({ q = "", status = "" }) => {
 
   const kw = String(q || "").trim();
   if (kw) {
-    const like = `%${kw}%`;
+    const like = `%${kw.replace(/[\\%_]/g, "\\$&")}%`;
     conditions.push("(CAST(id AS CHAR) LIKE ? OR name LIKE ? OR slug LIKE ? OR description LIKE ?)");
     params.push(like, like, like, like);
   }

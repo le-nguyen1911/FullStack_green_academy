@@ -26,8 +26,8 @@ import ProductDetail from "./pages/ProductDetail.jsx";
 
 import Cart from "./pages/Cart.jsx";
 import Checkout from "./pages/Checkout.jsx";
-import Homepage from "./pages/homepage/Homepage.jsx";
-import Introduce from "./pages/Introduce/introduce.jsx";
+import Homepage from "./pages/Homepage/Homepage.jsx";
+import Introduce from "./pages/introduce/introduce.jsx";
 
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import Dashboard from "./pages/manager/Dashboard.jsx";
@@ -89,11 +89,17 @@ const App = () => {
 
         {/* Manager routes  */}
         <Route
-          element={<ProtectedRoute allowedRoles={["ADMIN", "SUPER_ADMIN"]} />}
+          element={
+            <ProtectedRoute
+              allowedRoles={["SUPER_ADMIN", "ADMIN", "MANAGER", "STAFF_SALE"]}
+            />
+          }
         >
           <Route path="/manager" element={<ManagerLayout />}>
             <Route index element={<Dashboard />} />
-            <Route path="roles" element={<ManagerRole />} />
+            <Route element={<ProtectedRoute allowedRoles={["ADMIN", "SUPER_ADMIN"]} />}>
+              <Route path="roles" element={<ManagerRole />} />
+            </Route>
             <Route path="products" element={<ManagerProduct />} />
             <Route path="products/new" element={<ProductForm />} />
             <Route path="products/:id" element={<ProductForm />} />

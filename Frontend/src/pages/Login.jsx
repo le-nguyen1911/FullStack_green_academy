@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { login, clearLoginError } from "../redux/slices/authSlice";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
+import { getRedirectAfterLogin } from "../util/roles";
 
 import { Eye } from "@primeicons/react/eye";
 import { EyeSlash } from "@primeicons/react/eye-slash";
@@ -35,8 +36,10 @@ const Login = () => {
   const onSubmit = async (e) => {
     e.preventDefault();
     try {
-      await dispatch(login(form)).unwrap();
-      navigate("/", { replace: true });
+      const user = await dispatch(login(form)).unwrap();
+      navigate(getRedirectAfterLogin(user, location.state?.from), {
+        replace: true,
+      });
     } catch (error) {
       console.log("Đăng nhập thất bại:", error);
     }

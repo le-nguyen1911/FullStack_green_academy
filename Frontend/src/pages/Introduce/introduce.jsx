@@ -1,4 +1,4 @@
-import styles from "./introduce.module.css"
+import styles from "./Introduce.module.css"
 
 
 

@@ -117,7 +117,7 @@ const adminList = async ({
   }
   if (q?.trim()) {
     conditions.push("(u.full_name LIKE ? OR u.email LIKE ? OR u.phone LIKE ?)");
-    const keyword = `%${q.trim()}%`;
+    const keyword = `%${q.trim().replace(/[\\%_]/g, "\\$&")}%`;
     params.push(keyword, keyword, keyword);
   }
 

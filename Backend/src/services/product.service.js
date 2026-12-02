@@ -150,6 +150,7 @@ const create = async (body) => {
   if (!category_id || !brand_id || !name?.trim())
     throw new AppError(400, "Thiếu category_id, brand_id hoặc name");
   assertProductFields(body);
+  await assertCatalogActive({ category_id, brand_id });
   if (!Array.isArray(variants))
     throw new AppError(400, "variants phải là mảng");
   variants.forEach(assertVariant);

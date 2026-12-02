@@ -18,6 +18,7 @@ const ForgotPassword = () => {
   const onSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
+    setError("");
 
     try {
       const res = await api.post("/auth/forgot-password", {
@@ -86,11 +87,15 @@ const ForgotPassword = () => {
                 className="w-full p-3 rounded-lg outline-none bg-white"
               />
             </div>
+            {error && (
+              <p className="text-red-200 text-center text-sm mt-2">{error}</p>
+            )}
             <button
               type="submit"
+              disabled={loading}
               className=" mt-3 w-full p-3 bg-[#6f4e37] text-white font-semibold rounded-xl! hover:bg-[#563b29] transition-all duration-300 disabled:opacity-50"
             >
-              Gửi OTP
+              {loading ? "Đang gửi..." : "Gửi OTP"}
             </button>
           </form>
         ) : (

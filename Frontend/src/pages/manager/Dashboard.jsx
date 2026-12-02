@@ -11,16 +11,41 @@ import SalesOverview from "@/components/manager/Dashboard/SalesOverview";
 const Dashboard = () => {
   const navigate = useNavigate();
   const [dashboardData, setDashboardData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     let isMounted = true;
-    getDashboardData().then((res) => {
-      if (isMounted) setDashboardData(res);
-    });
+    setLoading(true);
+    setError("");
+    getDashboardData()
+      .then((res) => {
+        if (isMounted) setDashboardData(res);
+      })
+      .catch((err) => {
+        if (isMounted) {
+          setError(
+            err?.response?.data?.message ||
+              err?.message ||
+              "Không thể tải dữ liệu thống kê",
+          );
+        }
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
     return () => {
       isMounted = false;
     };
   }, []);
+
+  if (loading) {
+    return <div className="p-6 text-stone-500">Đang tải thống kê...</div>;
+  }
+
+  if (error) {
+    return <div className="p-6 text-red-600">{error}</div>;
+  }
 
   return (
     <div className="flex flex-col w-full gap-4 md:gap-[22px] text-[#39251B]">

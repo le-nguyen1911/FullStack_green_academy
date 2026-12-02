@@ -42,7 +42,8 @@ export default function ProductForm() {
     return () => { dispatch(clearManagerDetail()); };
   }, [dispatch, id, isNew]);
 
-  const product = !isNew && detail.data?.id === id ? detail.data : null;
+  const product =
+    !isNew && String(detail.data?.id) === String(id) ? detail.data : null;
 
   useEffect(() => {
     if (!product) return;
@@ -115,8 +116,10 @@ export default function ProductForm() {
   if (!isNew && !product) return <p>Đang tải...</p>;
 
   const active = product ? Boolean(product.status) : true;
-  const catMissing = product && !categories.some((c) => c.id === form.category_id);
-  const brandMissing = product && !brands.some((b) => b.id === form.brand_id);
+  const catMissing =
+    product && !categories.some((c) => String(c.id) === String(form.category_id));
+  const brandMissing =
+    product && !brands.some((b) => String(b.id) === String(form.brand_id));
 
   return (
     <div className="max-w-4xl space-y-6">

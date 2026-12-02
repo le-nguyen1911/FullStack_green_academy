@@ -51,7 +51,7 @@ export default function ProductDetail() {
       </div>
     );
 
-  const p = data?.id === id ? data : null;
+  const p = String(data?.id) === String(id) ? data : null;
   if (!p) return <div className="p-10 text-center">Đang tải...</div>;
 
   const images = [

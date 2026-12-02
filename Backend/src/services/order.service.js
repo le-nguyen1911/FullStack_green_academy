@@ -36,7 +36,12 @@ const isActiveStatus = (st) => {
 
 const unavailable = (product, quantity) => {
     if (!product) return "Sản phẩm không tồn tại";
-    if (!isActiveStatus(product.status)) {
+    if (
+        !isActiveStatus(product.status) ||
+        !isActiveStatus(product.variant_status) ||
+        !isActiveStatus(product.category_status) ||
+        !isActiveStatus(product.brand_status)
+    ) {
         return "Sản phẩm hiện không kinh doanh";
     }
     if (
@@ -125,10 +130,35 @@ const updateStatus = async (userId, orderId, payload = {}, options = {}) => {
         fail(400, "Trạng thái đơn hàng không hợp lệ");
     }
     return withTransaction(async (db) => {
+        const current = await orders.findForUpdate(db, orderId);
+        if (!current) {
+            fail(404, "Không tìm thấy đơn hàng");
+        }
+        if (!options.isAdminOrManager) {
+            if (current.user_id !== userId) {
+                fail(404, "Không tìm thấy đơn hàng hoặc không thể cập nhật trạng thái");
+            }
+            if (raw !== "CANCELLED") {
+                fail(403, "Bạn chỉ có thể hủy đơn hàng của mình");
+            }
+            if (String(current.status || "").toUpperCase() !== "PENDING") {
+                fail(409, "Chỉ có thể hủy đơn hàng đang ở trạng thái chờ xác nhận");
+            }
+        }
+        const prevStatus = String(current.status || "").toUpperCase();
+        if (prevStatus === "CANCELLED" && raw !== "CANCELLED") {
+            fail(409, "Không thể khôi phục đơn hàng đã hủy");
+        }
+
         const ok = await orders.updateStatus(db, userId, orderId, raw, options);
         if (!ok) {
             fail(404, "Không tìm thấy đơn hàng hoặc không thể cập nhật trạng thái");
         }
+
+        if (raw === "CANCELLED" && prevStatus !== "CANCELLED") {
+            await orders.restoreStock(db, orderId);
+        }
+
         return {
             id: orderId,
             status: raw.toLowerCase(),

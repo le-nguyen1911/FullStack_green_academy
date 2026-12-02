@@ -23,6 +23,8 @@ const SORTS = [
   { value: "rating_asc", label: "Sao thấp đến cao" },
 ];
 const fmt = (d) => new Date(d).toLocaleString("vi-VN");
+const errText = (e) =>
+  typeof e === "string" ? e : e?.message || "Thao tác thất bại";
 
 export default function ManageReviews() {
   const dispatch = useDispatch();

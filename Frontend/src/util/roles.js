@@ -1,4 +1,4 @@
-export const MANAGER_ROLES = ["ADMIN", "MANAGER", "STAFF_SALE"];
+export const MANAGER_ROLES = ["SUPER_ADMIN", "ADMIN", "MANAGER", "STAFF_SALE"];
 export const isManagerRole = (role) => MANAGER_ROLES.includes(role);
 
 export const getHomePath = () => "/";

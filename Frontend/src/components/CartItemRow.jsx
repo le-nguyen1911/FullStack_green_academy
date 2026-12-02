@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { formatVND } from "../util/format";
+import { cld } from "../util/image";
 import QuantityStepper from "./QuantityStepper";
 
 export default function CartItemRow({
@@ -19,7 +20,7 @@ export default function CartItemRow({
     >
       <input
         type="checkbox"
-        className="mt-1 h-4 w-4 shrink-0 roundedd-full! "
+        className="mt-1 h-4 w-4 shrink-0 rounded-full!"
         checked={selected}
         disabled={!item.purchasable || busy}
         onChange={onToggle}
@@ -28,9 +29,9 @@ export default function CartItemRow({
 
       <Link to={`/products/${item.product_id}`} className="shrink-0">
         <img
-          src={item.image_url}
+          src={cld(item.image_url, "w_160,f_auto,q_auto")}
           alt=""
-          className="w-20 h-20 object-contain border rounded bg-white w_160,f_auto,q_auto"
+          className="w-20 h-20 object-contain border rounded bg-white"
         />
       </Link>
 
@@ -85,7 +86,7 @@ export default function CartItemRow({
         disabled={busy}
         className=" text-red-600 underline"
       >
-        <i class="pi pi-trash text-xl!"></i>
+        <i className="pi pi-trash text-xl!"></i>
       </button>
     </li>
   );

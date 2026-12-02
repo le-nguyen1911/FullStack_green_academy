@@ -1,77 +1,9 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import axios from "axios";
+import api from "../../util/axios";
 
 const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 50;
-
-const findTokenInValue = (val, depth = 0) => {
-    if (!val || depth > 4) return "";
-    if (typeof val === "string") {
-        const clean = val.replace(/^Bearer\s+/i, "").trim();
-        if (clean.split(".").length === 3 || clean.length > 20) return clean;
-        return "";
-    }
-    if (typeof val === "object") {
-        const priorityKeys = [
-            "token",
-            "accessToken",
-            "access_token",
-            "authToken",
-            "auth_token",
-            "jwt",
-            "data",
-        ];
-        for (const k of priorityKeys) {
-            if (val[k]) {
-                const found = findTokenInValue(val[k], depth + 1);
-                if (found) return found;
-            }
-        }
-        for (const v of Object.values(val)) {
-            const found = findTokenInValue(v, depth + 1);
-            if (found) return found;
-        }
-    }
-    return "";
-};
-
-const getAuthToken = () => {
-    const storages = [window.localStorage, window.sessionStorage];
-    for (const store of storages) {
-        if (!store) continue;
-        for (let i = 0; i < store.length; i += 1) {
-            const key = store.key(i);
-            const raw = store.getItem(key);
-            if (!raw) continue;
-            try {
-                const parsed = JSON.parse(raw);
-                const found = findTokenInValue(parsed);
-                if (found) return found;
-            } catch (_) {
-                const found = findTokenInValue(raw);
-                if (found) return found;
-            }
-        }
-    }
-    return "";
-};
-
-const apiClient = axios.create({
-    baseURL: axios.defaults.baseURL || "http://localhost:3000/api",
-    withCredentials: true,
-});
-
-apiClient.interceptors.request.use((config) => {
-    const token = getAuthToken();
-    if (token) {
-        config.headers = config.headers || {};
-        if (!config.headers.Authorization) {
-            config.headers.Authorization = `Bearer ${token}`;
-        }
-    }
-    return config;
-});
 
 const normalizeStatusValue = (raw) => {
     if (raw === 1 || raw === "1" || raw === true) return "active";
@@ -189,7 +121,7 @@ export default function ManagerCategories() {
             if (status && status !== "all") params.status = status;
             if (range && range !== "all") params.range = range;
 
-            const res = await apiClient.get("/categories", { params });
+            const res = await api.get("/categories", { params });
             const payload = res?.data;
 
             const list = Array.isArray(payload?.items)
@@ -280,10 +212,10 @@ export default function ManagerCategories() {
             };
 
             if (form.id) {
-                await apiClient.put(`/categories/${form.id}`, payload);
+                await api.put(`/categories/${form.id}`, payload);
                 setNotice({ type: "success", message: "Cập nhật danh mục thành công." });
             } else {
-                await apiClient.post("/categories", payload);
+                await api.post("/categories", payload);
                 setNotice({ type: "success", message: "Thêm danh mục mới thành công." });
             }
 
@@ -306,7 +238,7 @@ export default function ManagerCategories() {
         if (!confirmed) return;
 
         try {
-            await apiClient.delete(`/categories/${category.id}`);
+            await api.delete(`/categories/${category.id}`);
             setNotice({ type: "success", message: "Đã xóa danh mục." });
             await fetchCategories();
         } catch (err) {

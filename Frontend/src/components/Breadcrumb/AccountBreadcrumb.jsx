@@ -36,7 +36,10 @@ const AccountBreadcrumb = () => {
 
       <div
         className={styles.logout}
-        onClick={() => dispatch(logout(), navigate("/login"))}
+        onClick={async () => {
+          await dispatch(logout());
+          navigate("/login");
+        }}
       >
         Đăng xuất
       </div>

@@ -55,8 +55,9 @@ const hasPurchased = async (productId, userId) => {
        SELECT 1
        FROM orders o
        JOIN order_items oi ON oi.order_id = o.id
+       JOIN product_variants pv ON pv.id = oi.variant_id
        WHERE o.user_id = ?
-         AND oi.product_id = ?
+         AND pv.product_id = ?
          AND o.status = 'delivered'
      ) AS purchased`,
     [userId, productId],
@@ -103,7 +104,7 @@ const adminList = async (filters, sort, limit, offset) => {
       OR u.email LIKE ?
     )`);
 
-    const keyword = `%${filters.q}%`;
+    const keyword = `%${String(filters.q).replace(/[\\%_]/g, "\\$&")}%`;
     values.push(keyword, keyword, keyword);
   }
 

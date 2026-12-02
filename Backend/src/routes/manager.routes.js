@@ -103,5 +103,5 @@ router.patch(
   authorize(P.USER_MANAGE),
   userController.setStatus,
 );
-router.get("/dashboard", dashboardController.getDashboard);
+router.get("/dashboard", authorize(P.DASHBOARD_VIEW), dashboardController.getDashboard);
 module.exports = router;

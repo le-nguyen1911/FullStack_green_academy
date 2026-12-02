@@ -97,7 +97,7 @@ const login = async ({ email, password }) => {
       phone: user.phone,
       address: user.address,
       role: user.role_name,
-      permissions: [...(await getUserPermissions(user.id))],
+      permissions: [...(await getUserPermissions(user.id, user.role_name))],
     },
   };
 };

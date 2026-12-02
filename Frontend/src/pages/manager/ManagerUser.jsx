@@ -78,19 +78,26 @@ const ManagerUser = () => {
     phone: "",
   });
 
+  const [debouncedSearch, setDebouncedSearch] = useState(search);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 350);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   const loadUsers = useCallback(
     (nextPage = 1) => {
       dispatch(
         fetchUsers({
           page: nextPage,
           limit,
-          q: search.trim() || undefined,
+          q: debouncedSearch.trim() || undefined,
           roleId: roleFilter || undefined,
           status: statusFilter || undefined,
         }),
       );
     },
-    [dispatch, limit, search, roleFilter, statusFilter],
+    [dispatch, limit, debouncedSearch, roleFilter, statusFilter],
   );
 
   useEffect(() => {
@@ -100,8 +107,9 @@ const ManagerUser = () => {
   useEffect(() => {
     if (mutation.status === "succeeded") {
       loadUsers(page);
+      dispatch(clearUserMutation());
     }
-  }, [mutation.status, loadUsers, page]);
+  }, [mutation.status, loadUsers, page, dispatch]);
 
   const openDetail = async (user) => {
     setSelectedUser(user);
@@ -153,8 +161,6 @@ const ManagerUser = () => {
         status: nextStatus,
       }),
     );
-
-    loadUsers(page);
   };
 
   const handleRoleChange = async (user, roleId) => {

@@ -55,6 +55,8 @@ const list = async ({
 
   if (onlyActive) {
     where.push("p.status = TRUE");
+    where.push("c.status = TRUE");
+    where.push("b.status = TRUE");
     where.push(
       `EXISTS (SELECT 1 FROM product_variants x WHERE x.product_id = p.id AND x.status = TRUE)`,
     );
@@ -92,7 +94,11 @@ const list = async ({
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
 
   const [[{ total }]] = await db.query(
-    `SELECT COUNT(*) AS total FROM products p ${whereSql}`,
+    `SELECT COUNT(*) AS total
+     FROM products p
+     JOIN categories c ON c.id = p.category_id
+     JOIN brands b ON b.id = p.brand_id
+     ${whereSql}`,
     params,
   );
 
@@ -149,7 +155,7 @@ const findDetail = async (id, onlyActive) => {
      JOIN brands b ON b.id = p.brand_id
 
      WHERE p.id = ?
-       ${onlyActive ? "AND p.status = TRUE" : ""}`,
+       ${onlyActive ? "AND p.status = TRUE AND c.status = TRUE AND b.status = TRUE" : ""}`,
     [id],
   );
 

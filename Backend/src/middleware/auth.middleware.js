@@ -69,6 +69,9 @@ exports.authorize = (...codes) => {
 
   return async (req, res, next) => {
     try {
+      if (!req.user) {
+        return res.status(401).json({ message: "Chưa đăng nhập" });
+      }
       const owned = await getUserPermissions(req.user.id, req.user.role);
       if (!codes.some((c) => owned.has(c)))
         return res.status(403).json({ message: "Không đủ quyền" });

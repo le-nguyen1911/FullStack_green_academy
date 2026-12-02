@@ -140,6 +140,18 @@ const updateRole = async (id, roleId, currentUserId, currentUserRole) => {
     throw new AppError(403, "Chỉ SUPER_ADMIN được gán vai trò ADMIN");
   }
 
+  if (target.role_name === "ADMIN" && role.name !== "ADMIN") {
+    if ((await userModel.countByRoleName("ADMIN")) <= 1) {
+      throw new AppError(409, "Phải còn ít nhất một ADMIN");
+    }
+  }
+
+  if (target.role_name === "SUPER_ADMIN" && role.name !== "SUPER_ADMIN") {
+    if ((await userModel.countByRoleName("SUPER_ADMIN")) <= 1) {
+      throw new AppError(409, "Phải còn ít nhất một SUPER_ADMIN");
+    }
+  }
+
   await userModel.adminUpdateRole(id, roleId);
 
   clearPermissionCache(id);

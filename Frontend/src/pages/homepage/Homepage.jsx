@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import styles from "../homepage/Homepage.module.css";
+import styles from "./Homepage.module.css";
 import AlignmentDemo from "./AlignmentDemo";
 import AlignmentDemo1 from "./AlignmentDemo1";
 import AlignmentDemo2 from "./AlignmentDemo2";

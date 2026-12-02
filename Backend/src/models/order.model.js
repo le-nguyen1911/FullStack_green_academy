@@ -12,9 +12,9 @@ const insert = async (db, userId, body, totals, paymentId, code) => {
             body?.shoppers ?? body?.recipient_name ?? null,
             totals?.total_amount ?? null,
             body?.shipping_address ?? null,
-            body?.shopping_email ?? null,
-            body?.shopping_notes ?? null,
-            body?.recipient_phone ?? null,
+            body?.shipping_email ?? body?.shopping_email ?? null,
+            body?.shipping_notes ?? body?.shopping_notes ?? null,
+            body?.recipient_phone ?? body?.phone ?? null,
         ]
     );
     return orderId;
@@ -58,13 +58,13 @@ const beginHistory = async () => {
 const list = async (userId, page, limit) => {
     const safeLimit = Number(limit) || 10;
     const safePage = Number(page) || 1;
-    const [rows] = await pool.execute(
+    const [rows] = await pool.query(
         `SELECT id, user_id, shoppers, total_amount, shipping_address, shopping_email, shopping_notes, phone, status, order_date
          FROM orders
          WHERE user_id = ?
          ORDER BY order_date DESC
          LIMIT ? OFFSET ?`,
-        [userId, String(safeLimit + 1), String((safePage - 1) * safeLimit)]
+        [userId, safeLimit + 1, (safePage - 1) * safeLimit]
     );
     return {
         items: rows.slice(0, safeLimit),
@@ -87,12 +87,12 @@ const listAll = async (page, limit) => {
     const total = Number(countRows?.[0]?.total ?? 0);
     const totalPages = Math.max(1, Math.ceil(total / safeLimit));
 
-    const [rows] = await pool.execute(
+    const [rows] = await pool.query(
         `SELECT id, user_id, shoppers, total_amount, shipping_address, shopping_email, shopping_notes, phone, status, order_date
          FROM orders
          ORDER BY order_date DESC
          LIMIT ? OFFSET ?`,
-        [String(safeLimit), String(offset)]
+        [safeLimit, offset]
     );
 
     const pagedOrders = rows;
@@ -182,6 +182,27 @@ const detail = async (db, userId, id, options = {}) => {
     };
 };
 
+const findForUpdate = async (db, orderId) => {
+    const [rows] = await db.execute(
+        "SELECT id, user_id, status FROM orders WHERE id = ? FOR UPDATE",
+        [orderId]
+    );
+    return rows[0] || null;
+};
+
+const restoreStock = async (db, orderId) => {
+    const [items] = await db.execute(
+        "SELECT variant_id, quantity FROM order_items WHERE order_id = ? AND variant_id IS NOT NULL",
+        [orderId]
+    );
+    for (const item of items) {
+        await db.execute(
+            "UPDATE product_variants SET quantity = quantity + ? WHERE id = ?",
+            [item.quantity, item.variant_id]
+        );
+    }
+};
+
 const updateStatus = async (db, userId, orderId, status, options = {}) => {
     const normalized = String(status || "").trim().toUpperCase();
     const id = String(orderId || "").trim();
@@ -199,4 +220,4 @@ const updateStatus = async (db, userId, orderId, status, options = {}) => {
     return Boolean(result && Number(result.affectedRows) > 0);
 };
 
-module.exports = { insert, addItem, beginHistory, list, listAll, detail, updateStatus };
+module.exports = { insert, addItem, beginHistory, list, listAll, detail, findForUpdate, restoreStock, updateStatus };

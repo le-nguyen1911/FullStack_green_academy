@@ -1,8 +1,10 @@
+const { randomUUID } = require("crypto");
+
 const lockCart = async (db, userId) => {
     await db.execute(
-        `INSERT INTO carts (user_id) VALUES (?)
+        `INSERT INTO carts (id, user_id) VALUES (?, ?)
          ON DUPLICATE KEY UPDATE user_id = VALUES(user_id)`,
-        [userId]
+        [randomUUID(), userId]
     );
     const [rows] = await db.execute(
         `SELECT id FROM carts WHERE user_id = ? FOR UPDATE`,
@@ -27,20 +29,28 @@ const items = async (db, cartId) => {
 const lockProduct = async (db, productId, variantId = null) => {
     const [rows] = variantId
         ? await db.execute(
-            `SELECT p.id, p.name, p.status, c.status AS category_status,
-                      pv.id AS variant_id, pv.price AS sale_price, pv.quantity AS stock_quantity
+            `SELECT p.id, p.name, p.status,
+                      c.status AS category_status,
+                      b.status AS brand_status,
+                      pv.id AS variant_id, pv.status AS variant_status,
+                      pv.price AS sale_price, pv.quantity AS stock_quantity
                FROM products p
                LEFT JOIN categories c ON c.id = p.category_id
+               LEFT JOIN brands b ON b.id = p.brand_id
                JOIN product_variants pv ON pv.product_id = p.id AND pv.id = ?
                WHERE p.id = ?
                FOR UPDATE`,
             [variantId, productId]
         )
         : await db.execute(
-            `SELECT p.id, p.name, p.status, c.status AS category_status,
-                      pv.id AS variant_id, pv.price AS sale_price, pv.quantity AS stock_quantity
+            `SELECT p.id, p.name, p.status,
+                      c.status AS category_status,
+                      b.status AS brand_status,
+                      pv.id AS variant_id, pv.status AS variant_status,
+                      pv.price AS sale_price, pv.quantity AS stock_quantity
                FROM products p
                LEFT JOIN categories c ON c.id = p.category_id
+               LEFT JOIN brands b ON b.id = p.brand_id
                LEFT JOIN product_variants pv ON pv.product_id = p.id
                WHERE p.id = ?
                LIMIT 1

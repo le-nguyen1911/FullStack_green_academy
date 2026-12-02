@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import api from "../util/axios";
 
@@ -20,6 +20,13 @@ const ResetPassword = () => {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const redirectTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
+    };
+  }, []);
 
   if (!email || !otp) {
     return (
@@ -72,7 +79,7 @@ const ResetPassword = () => {
 
       setMessage(res.data.message || "Đặt lại mật khẩu thành công!");
 
-      setTimeout(() => {
+      redirectTimerRef.current = setTimeout(() => {
         navigate("/login", {
           replace: true,
           state: {

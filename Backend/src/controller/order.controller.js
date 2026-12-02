@@ -1,4 +1,6 @@
 const orderService = require("../services/order.service");
+const { getUserPermissions } = require("../services/permission.service");
+const { P } = require("../constants/permission");
 
 const ALLOWED_STATUSES = [
     "pending",
@@ -54,6 +56,9 @@ const orderBody = (body = {}) => {
     if (!body || typeof body !== "object") {
         fail(400, "Dữ liệu đơn hàng không hợp lệ");
     }
+    if (!Array.isArray(body.cart_item_ids) || body.cart_item_ids.length === 0) {
+        fail(400, "Vui lòng chọn ít nhất một sản phẩm trong giỏ hàng");
+    }
     return body;
 };
 
@@ -106,7 +111,7 @@ const mine = async (req, res) => {
 
 const isStaff = (user) => {
     const role = String(user?.role || user?.role_name || "").toLowerCase();
-    return ["admin", "manager", "staff"].includes(role);
+    return ["super_admin", "admin", "manager", "staff_sale", "staff"].includes(role);
 };
 
 const detail = async (req, res) => {
@@ -123,11 +128,28 @@ const updateStatus = async (req, res, next) => {
         const orderId = parseId(req.params.id);
         const payload = statusBody(req.body);
         const userId = req.user?.id || req.userId;
+        const staff = isStaff(req.user);
+
+        if (staff) {
+            const owned = await getUserPermissions(userId, req.user?.role);
+            if (!owned.has(P.ORDER_UPDATE_STATUS)) {
+                return res.status(403).json({
+                    success: false,
+                    message: "Bạn không có quyền cập nhật trạng thái đơn hàng",
+                });
+            }
+        } else if (payload.status !== "cancelled") {
+            return res.status(403).json({
+                success: false,
+                message: "Bạn chỉ có thể hủy đơn hàng của mình",
+            });
+        }
+
         const data = await orderService.updateStatus(
             userId,
             orderId,
             payload,
-            { isAdminOrManager: isStaff(req.user) }
+            { isAdminOrManager: staff }
         );
         res.json({ success: true, data });
     } catch (err) {

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Link, Outlet, useLocation } from "react-router-dom";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import "primeicons/primeicons.css";
 import styles from "../main/LayoutMain.module.css";
 import { Breadcrumb } from "@primereact/ui/breadcrumb";
@@ -38,8 +38,69 @@ const LayoutMain = () => {
   const totalQuantity = useSelector((state) => state.cart.totalQuantity);
   const closeMenu = () => setMenuOpen(false);
   const location = useLocation();
+  const navigate = useNavigate();
   const isHomePage = location.pathname === "/";
   const { breadcrumbs = [], setBreadcrumbs } = useBreadcrumb();
+
+  const [searchKeyword, setSearchKeyword] = useState(() => {
+    const params = new URLSearchParams(location.search);
+    return params.get("q") || "";
+  });
+  const searchTimerRef = useRef(null);
+
+  useEffect(() => {
+    if (location.pathname === "/products") {
+      const q = new URLSearchParams(location.search).get("q") || "";
+      setSearchKeyword(q);
+    }
+  }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    return () => {
+      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    };
+  }, []);
+
+  const navigateWithQuery = (rawValue) => {
+    const trimmed = rawValue.trim();
+    if (location.pathname === "/products") {
+      const next = new URLSearchParams(location.search);
+      if (trimmed) {
+        next.set("q", trimmed);
+      } else {
+        next.delete("q");
+      }
+      next.delete("page");
+      const qs = next.toString();
+      navigate(qs ? `/products?${qs}` : "/products");
+    } else if (trimmed) {
+      navigate(`/products?q=${encodeURIComponent(trimmed)}`);
+    }
+  };
+
+  const handleSearchChange = (e) => {
+    const value = e.target.value;
+    setSearchKeyword(value);
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    searchTimerRef.current = setTimeout(() => {
+      navigateWithQuery(value);
+    }, 350);
+  };
+
+  const handleSearchKeyDown = (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+      navigateWithQuery(searchKeyword);
+      setSearchOpen(false);
+    }
+  };
+
+  const handleSearchClick = () => {
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    navigateWithQuery(searchKeyword);
+    setSearchOpen(false);
+  };
 
   const isTransparentHeader = isHomePage && transparent;
   const textColor = isTransparentHeader ? "#fff" : "#000";
@@ -173,6 +234,9 @@ const LayoutMain = () => {
                     <input
                       type="text"
                       placeholder="Tìm kiếm"
+                      value={searchKeyword}
+                      onChange={handleSearchChange}
+                      onKeyDown={handleSearchKeyDown}
                       className="border-0 shadow-none"
                       style={{
                         background: "transparent",
@@ -180,9 +244,21 @@ const LayoutMain = () => {
                         outline: "none",
                       }}
                     />
+                    {searchKeyword && (
+                      <i
+                        className="pi pi-times ms-1 cursor-pointer"
+                        style={{ color: textColor, fontSize: "12px", cursor: "pointer" }}
+                        onClick={() => {
+                          setSearchKeyword("");
+                          if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+                          if (location.pathname === "/products") navigateWithQuery("");
+                        }}
+                      ></i>
+                    )}
                     <i
                       className="pi pi-search ms-2"
-                      style={{ color: textColor }}
+                      style={{ color: textColor, cursor: "pointer" }}
+                      onClick={handleSearchClick}
                     ></i>
                   </div>
 
@@ -252,12 +328,14 @@ const LayoutMain = () => {
                 style={{ width: "40px", height: "40px", color: textColor }}
               >
                 <i className="pi pi-shopping-cart fs-5" />
-                <span
-                  className="position-absolute top-25 start-75 translate-middle badge rounded-pill bg-warning text-dark"
-                  style={{ fontSize: "10px" }}
-                >
-                  0
-                </span>
+                {totalQuantity > 0 && (
+                  <span
+                    className="position-absolute top-25 start-75 translate-middle badge rounded-pill bg-warning text-dark"
+                    style={{ fontSize: "10px" }}
+                  >
+                    {totalQuantity > 99 ? "99+" : totalQuantity}
+                  </span>
+                )}
               </Link>
             </div>
 
@@ -305,9 +383,16 @@ const LayoutMain = () => {
               <input
                 type="text"
                 placeholder="Nhập tìm kiếm..."
+                value={searchKeyword}
+                onChange={handleSearchChange}
+                onKeyDown={handleSearchKeyDown}
                 className="form-control border-0 shadow-none bg-transparent"
               />
-              <i className="pi pi-search text-muted me-2"></i>
+              <i
+                className="pi pi-search text-muted me-2"
+                style={{ cursor: "pointer" }}
+                onClick={handleSearchClick}
+              ></i>
             </div>
 
             <div

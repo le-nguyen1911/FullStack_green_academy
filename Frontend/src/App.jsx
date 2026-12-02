@@ -37,7 +37,7 @@ import ManagerBrands from "./pages/manager/ManagerBrands.jsx";
 import ManagerCategories from "./pages/manager/ManagerCategories.jsx";
 import ManageReviews from "./pages/manager/ManageReviews.jsx";
 import Homepage from "./pages/homepage/Homepage.jsx";
-import Introduce from "./pages/Introduce/Introduce.jsx";
+import Introduce from "./pages/Introduce/introduce.jsx";
 
 const primereact = {
   license: import.meta.env.VITE_PRIMEUI_LICENSE,

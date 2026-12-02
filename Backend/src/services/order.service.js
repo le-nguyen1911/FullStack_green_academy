@@ -44,13 +44,19 @@ const unavailable = (product, quantity) => {
     ) {
         return "Sản phẩm hiện không kinh doanh";
     }
-    if (
-        typeof product.stock_quantity === "number" &&
-        product.stock_quantity < quantity
-    ) {
+    const stock = Number(product.stock_quantity);
+    if (Number.isFinite(stock) && stock < Number(quantity)) {
         return "Sản phẩm không đủ số lượng tồn kho";
     }
     return null;
+};
+
+const toPriceStr = (val) => {
+    const s = String(val ?? "").trim();
+    if (/^(0|[1-9]\d{0,12})(\.\d{1,2})?$/.test(s)) return s;
+    const n = Number(val);
+    if (!Number.isFinite(n) || n < 0) fail(400, "Giá sản phẩm không hợp lệ");
+    return n.toFixed(2);
 };
 
 const create = (userId, body) =>
@@ -69,7 +75,7 @@ const create = (userId, body) =>
             const product = await cart.lockProduct(db, row.product_id, row.variant_id);
             const reason = unavailable(product, row.quantity);
             if (reason) fail(409, reason);
-            const lineTotal = money(cents(String(product.sale_price)) * BigInt(row.quantity));
+            const lineTotal = money(cents(toPriceStr(product.sale_price)) * BigInt(row.quantity));
             subtotal += cents(lineTotal);
             lines.push({ product, quantity: row.quantity, lineTotal });
         }

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import api from "../util/axios";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
-import { useUser } from "@/hooks/UserContext";
+import { useAuth } from "@/hooks/useAuth";
 import {
     fetchCart,
     selectSelectedItems,
@@ -49,7 +49,7 @@ const Checkout = () => {
     const location = useLocation();
     const navigate = useNavigate();
     const dispatch = useDispatch();
-    const { user } = useUser() || {};
+    const { user } = useAuth();
 
     const [accountEmail, setAccountEmail] = useState(() =>
         String(user?.email || getStoredUserEmail() || "").trim(),
@@ -239,7 +239,7 @@ const Checkout = () => {
                 payment_method: "COD",
             };
 
-            const res = await api.post("orders", payload);
+            const res = await api.post("/orders", payload);
 
             try {
                 sessionStorage.removeItem("checkout_data");

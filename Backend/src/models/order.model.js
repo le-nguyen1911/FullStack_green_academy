@@ -46,7 +46,9 @@ const addItem = async (db, orderId, product, quantity, lineTotal) => {
             [quantity, product.variant_id, quantity]
         );
         if (result.affectedRows !== 1) {
-            throw new Error("Trừ kho không thành công");
+            const err = new Error("Sản phẩm không đủ số lượng tồn kho");
+            err.status = 409;
+            throw err;
         }
     }
 };

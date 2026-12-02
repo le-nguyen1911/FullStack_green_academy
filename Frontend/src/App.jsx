@@ -1,5 +1,4 @@
 import { Route, Routes } from "react-router-dom";
-import axios from "axios";
 
 import { PrimeReactProvider } from "@primereact/core";
 import Aura from "@primeuix/themes/aura";
@@ -48,8 +47,6 @@ const primereact = {
     },
   },
 };
-
-axios.defaults.baseURL = import.meta.env.VITE_API_URL;
 
 const App = () => {
   return (

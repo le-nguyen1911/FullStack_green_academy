@@ -1,7 +1,11 @@
 import axios from "axios";
 
+const defaultBaseURL = import.meta.env.PROD
+  ? "/api"
+  : "http://localhost:3000/api";
+
 export const baseURL = (
-  import.meta.env.VITE_API_URL || "http://localhost:3000/api"
+  import.meta.env.VITE_API_URL || defaultBaseURL
 ).replace(/\/+$/, "");
 
 

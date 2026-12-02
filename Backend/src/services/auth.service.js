@@ -142,7 +142,10 @@ const getMe = async (userId) => {
   const user = await userModel.findByIdWithRole(userId);
   if (!user) throw new AppError(404, "User not found");
   const { role_id, ...safe } = user;
-  return { ...safe, permissions: [...(await getUserPermissions(user.id))] };
+  return {
+    ...safe,
+    permissions: [...(await getUserPermissions(user.id, user.role_name))],
+  };
 };
 
 const changePassword = async (

@@ -3,21 +3,30 @@ const service = require("../services/auth.service");
 const REFRESH_COOKIE = "refreshToken";
 const COOKIE_PATH = "/api/auth";
 
-const baseCookie = () => ({
-  httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: "lax",
-  path: COOKIE_PATH,
-});
+const baseCookie = (req) => {
+  const isHttps =
+    req?.secure || req?.headers?.["x-forwarded-proto"] === "https";
+  const isProd =
+    process.env.NODE_ENV === "production" ||
+    process.env.VERCEL === "1" ||
+    isHttps;
 
-const setRefreshCookie = (res, token) =>
+  return {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: isProd ? "none" : "lax",
+    path: COOKIE_PATH,
+  };
+};
+
+const setRefreshCookie = (req, res, token) =>
   res.cookie(REFRESH_COOKIE, token, {
-    ...baseCookie(),
+    ...baseCookie(req),
     maxAge: Number(process.env.REFRESH_EXPIRES_DAYS) * 24 * 60 * 60 * 1000,
   });
 
-const clearRefreshCookie = (res) =>
-  res.clearCookie(REFRESH_COOKIE, baseCookie());
+const clearRefreshCookie = (req, res) =>
+  res.clearCookie(REFRESH_COOKIE, baseCookie(req));
 
 exports.register = async (req, res) => {
   await service.register(req.body);
@@ -26,7 +35,7 @@ exports.register = async (req, res) => {
 
 exports.login = async (req, res) => {
   const { refreshToken, ...result } = await service.login(req.body);
-  setRefreshCookie(res, refreshToken);
+  setRefreshCookie(req, res, refreshToken);
   res.json(result);
 };
 
@@ -35,17 +44,17 @@ exports.refresh = async (req, res) => {
     const { accessToken, refreshToken } = await service.refresh(
       req.cookies?.[REFRESH_COOKIE],
     );
-    setRefreshCookie(res, refreshToken);
+    setRefreshCookie(req, res, refreshToken);
     res.json({ accessToken });
   } catch (err) {
-    clearRefreshCookie(res);
+    clearRefreshCookie(req, res);
     throw err;
   }
 };
 
 exports.logout = async (req, res) => {
   await service.logout(req.cookies?.[REFRESH_COOKIE]);
-  clearRefreshCookie(res);
+  clearRefreshCookie(req, res);
   res.json({ message: "Đã đăng xuất" });
 };
 
@@ -57,7 +66,7 @@ exports.updateProfile = async (req, res) =>
 
 exports.changePassword = async (req, res) => {
   await service.changePassword(req.user.id, req.body);
-  clearRefreshCookie(res);
+  clearRefreshCookie(req, res);
   res.json({ message: "Đổi mật khẩu thành công. Vui lòng đăng nhập lại" });
 };
 

@@ -10,30 +10,22 @@ const passwordResetModel = require("./src/models/passwordReset.model");
 const orderRoutes = require("./src/routes/order.routes");
 
 const app = express();
-const PORT = process.env.PORT || 3000;
-
-app.use(helmet());
 
 const allowedOrigins = [
   "http://localhost:5173",
-  "https://full-stack-green-academy.vercel.app/",
+  "https://full-stack-green-academy.vercel.app",
 ];
 
 app.use(
   cors({
-    origin: function (origin, callback) {
-      if (!origin || allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
-
-      return callback(new Error(`CORS blocked: ${origin}`));
-    },
+    origin: allowedOrigins,
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
   }),
 );
 
+app.use(helmet());
 app.use(express.json());
 app.use(cookieParser());
 
@@ -46,14 +38,6 @@ app.use("/api/orders", orderRoutes);
 app.use("/api/brands", require("./src/routes/brand.routes"));
 app.use("/api/categories", require("./src/routes/category.routes"));
 
-setInterval(
-  () => {
-    refreshTokenModel.deleteExpired().catch(console.error);
-    passwordResetModel.deleteExpired().catch(console.error);
-  },
-  60 * 60 * 1000,
-).unref();
-
 app.use((req, res) => {
   res.status(404).json({
     success: false,
@@ -63,6 +47,22 @@ app.use((req, res) => {
 
 app.use(require("./src/middleware/errorHandler"));
 
-app.listen(PORT, () => {
-  console.log(`Server is running on port ${PORT}`);
-});
+if (process.env.NODE_ENV !== "production") {
+  setInterval(
+    () => {
+      refreshTokenModel.deleteExpired().catch(console.error);
+      passwordResetModel.deleteExpired().catch(console.error);
+    },
+    60 * 60 * 1000,
+  ).unref();
+}
+
+module.exports = app;
+
+if (require.main === module) {
+  const PORT = process.env.PORT || 3000;
+
+  app.listen(PORT, () => {
+    console.log(`Server is running on port ${PORT}`);
+  });
+}

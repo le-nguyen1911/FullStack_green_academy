@@ -58,7 +58,7 @@ const hasPurchased = async (productId, userId) => {
        JOIN product_variants pv ON pv.id = oi.variant_id
        WHERE o.user_id = ?
          AND pv.product_id = ?
-         AND o.status = 'delivered'
+         AND o.status = 'COMPLETED'
      ) AS purchased`,
     [userId, productId],
   );

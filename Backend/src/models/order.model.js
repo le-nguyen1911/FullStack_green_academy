@@ -4,16 +4,13 @@ const pool = require("../config/database");
 const insert = async (db, userId, body, totals, paymentId, code) => {
     const orderId = randomUUID();
     await db.execute(
-        `INSERT INTO orders (id, user_id, shoppers, total_amount, shipping_address, shopping_email, shopping_notes, phone, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PENDING')`,
+        `INSERT INTO orders (id, user_id, total_amount, shipping_address, phone, status)
+         VALUES (?, ?, ?, ?, ?, 'PENDING')`,
         [
             orderId ?? null,
             userId ?? null,
-            body?.shoppers ?? body?.recipient_name ?? null,
             totals?.total_amount ?? null,
             body?.shipping_address ?? null,
-            body?.shipping_email ?? body?.shopping_email ?? null,
-            body?.shipping_notes ?? body?.shopping_notes ?? null,
             body?.recipient_phone ?? body?.phone ?? null,
         ]
     );
@@ -61,10 +58,12 @@ const list = async (userId, page, limit) => {
     const safeLimit = Number(limit) || 10;
     const safePage = Number(page) || 1;
     const [rows] = await pool.query(
-        `SELECT id, user_id, shoppers, total_amount, shipping_address, shopping_email, shopping_notes, phone, status, order_date
-         FROM orders
-         WHERE user_id = ?
-         ORDER BY order_date DESC
+        `SELECT o.id, o.user_id, u.full_name AS shoppers, u.email AS shopping_email,
+                o.total_amount, o.shipping_address, o.phone, o.status, o.order_date
+         FROM orders o
+         LEFT JOIN users u ON u.id = o.user_id
+         WHERE o.user_id = ?
+         ORDER BY o.order_date DESC
          LIMIT ? OFFSET ?`,
         [userId, safeLimit + 1, (safePage - 1) * safeLimit]
     );
@@ -90,9 +89,11 @@ const listAll = async (page, limit) => {
     const totalPages = Math.max(1, Math.ceil(total / safeLimit));
 
     const [rows] = await pool.query(
-        `SELECT id, user_id, shoppers, total_amount, shipping_address, shopping_email, shopping_notes, phone, status, order_date
-         FROM orders
-         ORDER BY order_date DESC
+        `SELECT o.id, o.user_id, u.full_name AS shoppers, u.email AS shopping_email,
+                o.total_amount, o.shipping_address, o.phone, o.status, o.order_date
+         FROM orders o
+         LEFT JOIN users u ON u.id = o.user_id
+         ORDER BY o.order_date DESC
          LIMIT ? OFFSET ?`,
         [safeLimit, offset]
     );
@@ -147,12 +148,16 @@ const listAll = async (page, limit) => {
 const detail = async (db, userId, id, options = {}) => {
     const { isAdminOrManager = false } = options;
     const sql = isAdminOrManager
-        ? `SELECT id, user_id, shoppers, total_amount, shipping_address, shopping_email, shopping_notes, phone, status, order_date
-           FROM orders
-           WHERE id = ?`
-        : `SELECT id, user_id, shoppers, total_amount, shipping_address, shopping_email, shopping_notes, phone, status, order_date
-           FROM orders
-           WHERE id = ? AND user_id = ?`;
+        ? `SELECT o.id, o.user_id, u.full_name AS shoppers, u.email AS shopping_email,
+                  o.total_amount, o.shipping_address, o.phone, o.status, o.order_date
+           FROM orders o
+           LEFT JOIN users u ON u.id = o.user_id
+           WHERE o.id = ?`
+        : `SELECT o.id, o.user_id, u.full_name AS shoppers, u.email AS shopping_email,
+                  o.total_amount, o.shipping_address, o.phone, o.status, o.order_date
+           FROM orders o
+           LEFT JOIN users u ON u.id = o.user_id
+           WHERE o.id = ? AND o.user_id = ?`;
     const params = isAdminOrManager ? [id] : [id, userId];
 
     const [rows] = await db.execute(sql, params);

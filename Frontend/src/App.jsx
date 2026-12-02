@@ -26,8 +26,7 @@ import ProductDetail from "./pages/ProductDetail.jsx";
 
 import Cart from "./pages/Cart.jsx";
 import Checkout from "./pages/Checkout.jsx";
-import Homepage from "./pages/Homepage/Homepage.jsx";
-import Introduce from "./pages/introduce/introduce.jsx";
+
 
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import Dashboard from "./pages/manager/Dashboard.jsx";
@@ -38,6 +37,8 @@ import ManagerOrders from "./pages/manager/ManagerOrders.jsx";
 import ManagerBrands from "./pages/manager/ManagerBrands.jsx";
 import ManagerCategories from "./pages/manager/ManagerCategories.jsx";
 import ManageReviews from "./pages/manager/ManageReviews.jsx";
+import Homepage from "./pages/homepage/Homepage.jsx";
+import Introduce from "./pages/Introduce/Introduce.jsx";
 
 
 

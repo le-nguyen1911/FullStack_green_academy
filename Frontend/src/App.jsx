@@ -27,7 +27,6 @@ import ProductDetail from "./pages/ProductDetail.jsx";
 import Cart from "./pages/Cart.jsx";
 import Checkout from "./pages/Checkout.jsx";
 
-
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import Dashboard from "./pages/manager/Dashboard.jsx";
 import ManagerProduct from "./pages/manager/ManagerProduct.jsx";
@@ -40,10 +39,6 @@ import ManageReviews from "./pages/manager/ManageReviews.jsx";
 import Homepage from "./pages/homepage/Homepage.jsx";
 import Introduce from "./pages/Introduce/Introduce.jsx";
 
-
-
-
-
 const primereact = {
   license: import.meta.env.VITE_PRIMEUI_LICENSE,
   theme: {
@@ -54,7 +49,7 @@ const primereact = {
   },
 };
 
-axios.defaults.baseURL = "http://localhost:3000/api";
+axios.defaults.baseURL = import.meta.env.VITE_API_URL;
 
 const App = () => {
   return (
@@ -98,7 +93,11 @@ const App = () => {
         >
           <Route path="/manager" element={<ManagerLayout />}>
             <Route index element={<Dashboard />} />
-            <Route element={<ProtectedRoute allowedRoles={["ADMIN", "SUPER_ADMIN"]} />}>
+            <Route
+              element={
+                <ProtectedRoute allowedRoles={["ADMIN", "SUPER_ADMIN"]} />
+              }
+            >
               <Route path="roles" element={<ManagerRole />} />
             </Route>
             <Route path="products" element={<ManagerProduct />} />

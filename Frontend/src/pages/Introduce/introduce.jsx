@@ -1,5 +1,5 @@
 import React from "react";
-import styles from "./introduce.module.css";
+import styles from "./Introduce.module.css";
 const Introduce = () => {
   return (
     <>

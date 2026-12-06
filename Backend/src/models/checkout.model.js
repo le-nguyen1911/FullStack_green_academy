@@ -1,4 +1,5 @@
 const getSelectedCartItems = async (db, userId, cartItemIds) => {
+    if (!Array.isArray(cartItemIds) || cartItemIds.length === 0) return [];
     const placeholders = cartItemIds.map(() => "?").join(", ");
     const [rows] = await db.execute(
         `SELECT
@@ -63,6 +64,7 @@ const insertPayment = async (
 };
 
 const deleteCartItems = async (db, userId, cartItemIds) => {
+    if (!Array.isArray(cartItemIds) || cartItemIds.length === 0) return;
     const placeholders = cartItemIds.map(() => "?").join(", ");
     await db.execute(
         `DELETE ci FROM cart_items ci

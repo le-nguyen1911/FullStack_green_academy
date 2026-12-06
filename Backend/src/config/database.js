@@ -1,5 +1,8 @@
 const mysql = require("mysql2/promise");
 
+const isServerlessOrProd =
+  process.env.VERCEL === "1" || process.env.NODE_ENV === "production";
+
 const pool = mysql.createPool({
   host: process.env.DB_HOST,
   port: Number(process.env.DB_PORT || 3306),
@@ -10,14 +13,18 @@ const pool = mysql.createPool({
     minVersion: "TLSv1.2",
     rejectUnauthorized: true,
   },
+  enableKeepAlive: true,
+  keepAliveInitialDelay: 10000,
   waitForConnections: true,
-  connectionLimit: 10,
+  connectionLimit: Number(
+    process.env.DB_POOL_LIMIT || (isServerlessOrProd ? 5 : 10),
+  ),
   queueLimit: 0,
 });
 
 async function testConnection() {
   try {
-    const [rows] = await pool.query("SELECT 1 + 1 AS result");
+    await pool.query("SELECT 1 + 1 AS result");
     console.log("Đã kết nối thành công đến MySQL! ");
   } catch (error) {
     console.error("❌ Kết nối MySQL thất bại. Vui lòng kiểm tra lại cấu hình!");
@@ -26,6 +33,8 @@ async function testConnection() {
   }
 }
 
-testConnection();
+if (!isServerlessOrProd) {
+  testConnection();
+}
 
 module.exports = pool;

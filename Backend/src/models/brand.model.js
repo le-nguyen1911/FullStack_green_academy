@@ -84,9 +84,9 @@ const listAll = async (page = 1, limit = 10, filters = {}) => {
   const total = Number(countRows?.[0]?.total ?? 0);
   const totalPages = Math.max(1, Math.ceil(total / safeLimit));
 
-  const [rows] = await pool.execute(
-    `SELECT id, name, description, logo_url, created_at, status FROM brands ${whereSql} ORDER BY ${orderBySql} LIMIT ${safeLimit} OFFSET ${offset}`,
-    params
+  const [rows] = await pool.query(
+    `SELECT id, name, description, logo_url, created_at, status FROM brands ${whereSql} ORDER BY ${orderBySql} LIMIT ? OFFSET ?`,
+    [...params, safeLimit, offset]
   );
 
   return {

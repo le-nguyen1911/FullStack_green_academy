@@ -137,7 +137,7 @@ const adminList = async (filters, sort, limit, offset) => {
     rating_asc: "r.rating ASC, r.created_at DESC",
   };
 
-  const orderBy = sortMap[sort] || sortMap.newest;
+  const orderBy = Object.hasOwn(sortMap, sort) ? sortMap[sort] : sortMap.newest;
 
   const [rows] = await db.query(
     `SELECT

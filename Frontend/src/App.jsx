@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router-dom";
 
 import { PrimeReactProvider } from "@primereact/core";
@@ -5,38 +6,38 @@ import Aura from "@primeuix/themes/aura";
 import "primeicons/primeicons.css";
 
 import LayoutMain from "./layouts/main/LayoutMain.jsx";
-import AccountLayout from "./layouts/accountlayout/AccountLayout.jsx";
-import ManagerLayout from "./layouts/manager/ManagerLayout.jsx";
-
-import Login from "./pages/Login.jsx";
-import Forbidden from "./pages/Forbidden.jsx";
-import ManagerRole from "./pages/manager/ManagerRole.jsx";
-import Register from "./pages/Register.jsx";
-import ForgotPassword from "./pages/ForgotPassword.jsx";
-import ResetPassword from "./pages/ResetPassword.jsx";
-
-import Profile from "./pages/Account/Profile.jsx";
-import InformationPesonal from "./pages/Account/InformationPesonal.jsx";
-import Order from "./pages/Account/Order.jsx";
-import ChangePassword from "./pages/Account/ChangePassword.jsx";
-
-import ProductList from "./pages/ProductList.jsx";
-import ProductDetail from "./pages/ProductDetail.jsx";
-
-import Cart from "./pages/Cart.jsx";
-import Checkout from "./pages/Checkout.jsx";
-
+import Homepage from "./pages/Homepage/Homepage.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
-import Dashboard from "./pages/manager/Dashboard.jsx";
-import ManagerProduct from "./pages/manager/ManagerProduct.jsx";
-import ProductForm from "./pages/manager/ProductForm.jsx";
-import ManagerUser from "./pages/manager/ManagerUser.jsx";
-import ManagerOrders from "./pages/manager/ManagerOrders.jsx";
-import ManagerBrands from "./pages/manager/ManagerBrands.jsx";
-import ManagerCategories from "./pages/manager/ManagerCategories.jsx";
-import ManageReviews from "./pages/manager/ManageReviews.jsx";
-import Homepage from "./pages/homepage/Homepage.jsx";
-import Introduce from "./pages/Introduce/introduce.jsx";
+
+const AccountLayout = lazy(() => import("./layouts/accountlayout/AccountLayout.jsx"));
+const ManagerLayout = lazy(() => import("./layouts/manager/ManagerLayout.jsx"));
+
+const Login = lazy(() => import("./pages/Login.jsx"));
+const Forbidden = lazy(() => import("./pages/Forbidden.jsx"));
+const Register = lazy(() => import("./pages/Register.jsx"));
+const ForgotPassword = lazy(() => import("./pages/ForgotPassword.jsx"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword.jsx"));
+
+const Profile = lazy(() => import("./pages/Account/Profile.jsx"));
+const InformationPesonal = lazy(() => import("./pages/Account/InformationPesonal.jsx"));
+const Order = lazy(() => import("./pages/Account/Order.jsx"));
+const ChangePassword = lazy(() => import("./pages/Account/ChangePassword.jsx"));
+
+const Introduce = lazy(() => import("./pages/introduce/introduce.jsx"));
+const ProductList = lazy(() => import("./pages/ProductList.jsx"));
+const ProductDetail = lazy(() => import("./pages/ProductDetail.jsx"));
+const Cart = lazy(() => import("./pages/Cart.jsx"));
+const Checkout = lazy(() => import("./pages/Checkout.jsx"));
+
+const Dashboard = lazy(() => import("./pages/manager/Dashboard.jsx"));
+const ManagerRole = lazy(() => import("./pages/manager/ManagerRole.jsx"));
+const ManagerProduct = lazy(() => import("./pages/manager/ManagerProduct.jsx"));
+const ProductForm = lazy(() => import("./pages/manager/ProductForm.jsx"));
+const ManagerUser = lazy(() => import("./pages/manager/ManagerUser.jsx"));
+const ManagerOrders = lazy(() => import("./pages/manager/ManagerOrders.jsx"));
+const ManagerBrands = lazy(() => import("./pages/manager/ManagerBrands.jsx"));
+const ManagerCategories = lazy(() => import("./pages/manager/ManagerCategories.jsx"));
+const ManageReviews = lazy(() => import("./pages/manager/ManageReviews.jsx"));
 
 const primereact = {
   license: import.meta.env.VITE_PRIMEUI_LICENSE,
@@ -48,10 +49,15 @@ const primereact = {
   },
 };
 
+const PageLoader = () => (
+  <div className="p-10 text-center text-stone-500">Đang tải...</div>
+);
+
 const App = () => {
   return (
     <PrimeReactProvider {...primereact}>
-      <Routes>
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
         {/* Main layout */}
         <Route element={<LayoutMain />}>
           <Route path="/" element={<Homepage />} />
@@ -108,6 +114,7 @@ const App = () => {
           </Route>
         </Route>
       </Routes>
+      </Suspense>
     </PrimeReactProvider>
   );
 };

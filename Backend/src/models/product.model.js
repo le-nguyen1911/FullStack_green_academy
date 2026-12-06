@@ -109,24 +109,23 @@ const [items] = await db.query(
           MIN(v.price) AS min_price,
           MAX(v.price) AS max_price,
           COALESCE(SUM(v.quantity), 0) AS total_stock,
-
-          (SELECT ROUND(AVG(r.rating), 1)
-           FROM reviews r
-           WHERE r.product_id = p.id
-          ) AS avg_rating,
-
-          (SELECT COUNT(*)
-           FROM reviews r
-           WHERE r.product_id = p.id
-          ) AS review_count
+          MAX(rv.avg_rating) AS avg_rating,
+          COALESCE(MAX(rv.review_count), 0) AS review_count
 
    FROM products p
    JOIN categories c ON c.id = p.category_id
    JOIN brands b ON b.id = p.brand_id
    LEFT JOIN product_variants v ON v.product_id = p.id AND v.status = TRUE
+   LEFT JOIN (
+     SELECT product_id,
+            ROUND(AVG(rating), 1) AS avg_rating,
+            COUNT(*) AS review_count
+     FROM reviews
+     GROUP BY product_id
+   ) rv ON rv.product_id = p.id
    ${whereSql}
    GROUP BY p.id, c.name, b.name
-   ORDER BY ${SORTS[sort] || SORTS.newest}
+   ORDER BY ${Object.hasOwn(SORTS, sort) ? SORTS[sort] : SORTS.newest}
    LIMIT ? OFFSET ?`,
   [...params, limit, offset],
 );

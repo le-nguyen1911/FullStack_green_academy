@@ -6,8 +6,8 @@ import Aura from "@primeuix/themes/aura";
 import "primeicons/primeicons.css";
 
 import LayoutMain from "./layouts/main/LayoutMain.jsx";
-import Homepage from "./pages/Homepage/Homepage.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
+import Homepage from "./pages/homepage/Homepage.jsx";
 
 const AccountLayout = lazy(() => import("./layouts/accountlayout/AccountLayout.jsx"));
 const ManagerLayout = lazy(() => import("./layouts/manager/ManagerLayout.jsx"));
@@ -23,7 +23,7 @@ const InformationPesonal = lazy(() => import("./pages/Account/InformationPesonal
 const Order = lazy(() => import("./pages/Account/Order.jsx"));
 const ChangePassword = lazy(() => import("./pages/Account/ChangePassword.jsx"));
 
-const Introduce = lazy(() => import("./pages/introduce/introduce.jsx"));
+const Introduce = lazy(() => import("./pages/introduce/Introduce.jsx"));
 const ProductList = lazy(() => import("./pages/ProductList.jsx"));
 const ProductDetail = lazy(() => import("./pages/ProductDetail.jsx"));
 const Cart = lazy(() => import("./pages/Cart.jsx"));

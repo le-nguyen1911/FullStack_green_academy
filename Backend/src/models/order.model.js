@@ -59,9 +59,11 @@ const list = async (userId, page, limit) => {
     const safePage = Number(page) || 1;
     const [rows] = await pool.query(
         `SELECT o.id, o.user_id, u.full_name AS shoppers, u.email AS shopping_email,
-                o.total_amount, o.shipping_address, o.phone, o.status, o.order_date
+                o.total_amount, o.shipping_address, o.phone, o.status, o.order_date,
+                p.payment_method, p.payment_status, p.paid_at
          FROM orders o
          LEFT JOIN users u ON u.id = o.user_id
+         LEFT JOIN payments p ON p.order_id = o.id
          WHERE o.user_id = ?
          ORDER BY o.order_date DESC
          LIMIT ? OFFSET ?`,
@@ -90,9 +92,11 @@ const listAll = async (page, limit) => {
 
     const [rows] = await pool.query(
         `SELECT o.id, o.user_id, u.full_name AS shoppers, u.email AS shopping_email,
-                o.total_amount, o.shipping_address, o.phone, o.status, o.order_date
+                o.total_amount, o.shipping_address, o.phone, o.status, o.order_date,
+                p.payment_method, p.payment_status, p.paid_at
          FROM orders o
          LEFT JOIN users u ON u.id = o.user_id
+         LEFT JOIN payments p ON p.order_id = o.id
          ORDER BY o.order_date DESC
          LIMIT ? OFFSET ?`,
         [safeLimit, offset]
@@ -149,14 +153,18 @@ const detail = async (db, userId, id, options = {}) => {
     const { isAdminOrManager = false } = options;
     const sql = isAdminOrManager
         ? `SELECT o.id, o.user_id, u.full_name AS shoppers, u.email AS shopping_email,
-                  o.total_amount, o.shipping_address, o.phone, o.status, o.order_date
+                  o.total_amount, o.shipping_address, o.phone, o.status, o.order_date,
+                  p.payment_method, p.payment_status, p.paid_at
            FROM orders o
            LEFT JOIN users u ON u.id = o.user_id
+           LEFT JOIN payments p ON p.order_id = o.id
            WHERE o.id = ?`
         : `SELECT o.id, o.user_id, u.full_name AS shoppers, u.email AS shopping_email,
-                  o.total_amount, o.shipping_address, o.phone, o.status, o.order_date
+                  o.total_amount, o.shipping_address, o.phone, o.status, o.order_date,
+                  p.payment_method, p.payment_status, p.paid_at
            FROM orders o
            LEFT JOIN users u ON u.id = o.user_id
+           LEFT JOIN payments p ON p.order_id = o.id
            WHERE o.id = ? AND o.user_id = ?`;
     const params = isAdminOrManager ? [id] : [id, userId];
 
@@ -191,7 +199,7 @@ const detail = async (db, userId, id, options = {}) => {
 
 const findForUpdate = async (db, orderId) => {
     const [rows] = await db.execute(
-        "SELECT id, user_id, status FROM orders WHERE id = ? FOR UPDATE",
+        "SELECT id, user_id, total_amount, status FROM orders WHERE id = ? FOR UPDATE",
         [orderId]
     );
     return rows[0] || null;

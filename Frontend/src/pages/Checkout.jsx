@@ -11,15 +11,15 @@ import {
 
 const PAYMENT_OPTIONS = [
     {
-        value: "Bank Transfer",
-        label: "Chuyển khoản ngân hàng",
-        description:
-            "Chuyển khoản trực tiếp vào tài khoản ngân hàng của chúng tôi. Vui lòng sử dụng mã đơn hàng làm nội dung chuyển khoản.",
+        value: "COD",
+        label: "Trả tiền mặt khi nhận hàng (COD)",
+        description: "Trả tiền mặt trực tiếp cho nhân viên giao hàng.",
     },
     {
-        value: "COD",
-        label: "Trả tiền mặt khi nhận hàng",
-        description: "Trả tiền mặt khi giao hàng.",
+        value: "VNPAY",
+        label: "Thanh toán trực tuyến qua VNPay",
+        description:
+            "Thanh toán an toàn qua cổng VNPay Sandbox (thẻ ATM nội địa, VNPay QR, Visa/Mastercard).",
     },
 ];
 
@@ -214,8 +214,8 @@ const Checkout = () => {
         setSubmitError("");
         if (!validate()) return;
 
-        if (paymentMethod !== "COD") {
-            setSubmitError("Hiện tại hệ thống mới hỗ trợ thanh toán COD.");
+        if (!["COD", "VNPAY"].includes(paymentMethod)) {
+            setSubmitError("Phương thức thanh toán chưa được hỗ trợ.");
             return;
         }
 
@@ -236,10 +236,27 @@ const Checkout = () => {
                 shopping_email: emailTrimmed || null,
                 shopping_notes: noteTrimmed || null,
                 shipping_method_id: fallbackData.shipping_method_id ?? 1,
-                payment_method: "COD",
+                payment_method: paymentMethod,
             };
 
             const res = await api.post("/orders", payload);
+            const created = res?.data?.data || res?.data || {};
+            const createdOrderId = created?.id || created?.order_id || "";
+
+            if (paymentMethod === "VNPAY") {
+                const vnpRes = await api.post("/payment/vnpay/create", {
+                    order_id: createdOrderId,
+                });
+                const paymentUrl = vnpRes?.data?.data?.paymentUrl;
+                if (!paymentUrl) {
+                    throw new Error("Không tạo được liên kết thanh toán VNPay");
+                }
+                try {
+                    sessionStorage.removeItem("checkout_data");
+                } catch { }
+                window.location.href = paymentUrl;
+                return;
+            }
 
             try {
                 sessionStorage.removeItem("checkout_data");
@@ -251,9 +268,8 @@ const Checkout = () => {
                 } catch { }
             }
 
-            const created = res?.data?.data || res?.data || {};
             setOrderSuccess({
-                id: created?.id || created?.order_id || "",
+                id: createdOrderId,
                 orderCode: created?.order_code || "",
                 shoppers: created?.shoppers || shopperName || "",
                 totalAmount: Number(created?.total_amount ?? totalPrice),

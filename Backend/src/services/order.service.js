@@ -2,6 +2,7 @@ const { randomUUID } = require("crypto");
 const pool = require("../config/database");
 const cart = require("../models/commerce.model");
 const orders = require("../models/order.model");
+const payments = require("../models/payment.model");
 const checkout = require("../models/checkout.model");
 const { cents, money } = require("../utils/orderMoney");
 
@@ -92,6 +93,15 @@ const create = (userId, body) =>
 
         const code = `ORD-${randomUUID()}`;
         const id = await orders.insert(db, userId, body, totals, payment.id, code);
+        const normalizedMethod =
+            String(body?.payment_method || "COD").trim().toUpperCase() === "VNPAY"
+                ? "E_WALLET"
+                : "COD";
+        await payments.create(db, {
+            order_id: id,
+            payment_method: normalizedMethod,
+            payment_status: "UNPAID",
+        });
         for (const line of lines) {
             await orders.addItem(db, id, line.product, line.quantity, line.lineTotal);
         }

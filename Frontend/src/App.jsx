@@ -28,6 +28,7 @@ const ProductList = lazy(() => import("./pages/ProductList.jsx"));
 const ProductDetail = lazy(() => import("./pages/ProductDetail.jsx"));
 const Cart = lazy(() => import("./pages/Cart.jsx"));
 const Checkout = lazy(() => import("./pages/Checkout.jsx"));
+const VnpayReturn = lazy(() => import("./pages/VnpayReturn.jsx"));
 
 const Dashboard = lazy(() => import("./pages/manager/Dashboard.jsx"));
 const ManagerRole = lazy(() => import("./pages/manager/ManagerRole.jsx"));
@@ -64,6 +65,7 @@ const App = () => {
           <Route path="/introduce" element={<Introduce />} />
           <Route path="/products" element={<ProductList />} />
           <Route path="/products/:id" element={<ProductDetail />} />
+          <Route path="/payment/vnpay-return" element={<VnpayReturn />} />
 
           {/* Protected  */}
           <Route element={<ProtectedRoute />}>

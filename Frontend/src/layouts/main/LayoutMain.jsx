@@ -26,6 +26,7 @@ const NAV_ITEMS = [
   { path: "/contact", label: "LIÊN HỆ" },
 ];
 
+
 const BRAND_IMAGES = [
   { id: 1, image: `${BRAND_BASE_URL}/brand1.png` },
   { id: 2, image: `${BRAND_BASE_URL}/brand2.png` },

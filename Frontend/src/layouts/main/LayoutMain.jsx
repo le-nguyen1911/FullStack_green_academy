@@ -12,18 +12,12 @@ import {
 } from "@fortawesome/free-brands-svg-icons";
 import { Carousel } from "@primereact/ui/carousel";
 import logoImg from "../../assets/logo.png";
-import brand1 from "../../assets/logobranchs/brand1.png";
-import brand2 from "../../assets/logobranchs/brand2.png";
-import brand3 from "../../assets/logobranchs/brand3.png";
-import brand4 from "../../assets/logobranchs/brand4.png";
-import brand5 from "../../assets/logobranchs/brand5.png";
-import brand6 from "../../assets/logobranchs/brand6.png";
-import brand7 from "../../assets/logobranchs/brand7.png";
-import brand8 from "../../assets/logobranchs/brand8.png";
-import brand9 from "../../assets/logobranchs/brand9.png";
 import { useDispatch, useSelector } from "react-redux";
 import { fetchCart } from "../../redux/slices/cartSlice";
 import { useAuth } from "@/hooks/useAuth";
+
+const BRAND_BASE_URL =
+  "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto";
 
 const NAV_ITEMS = [
   { path: "/introduce", label: "GIỚI THIỆU" },
@@ -33,15 +27,15 @@ const NAV_ITEMS = [
 ];
 
 const BRAND_IMAGES = [
-  { id: 1, image: brand1 },
-  { id: 2, image: brand2 },
-  { id: 3, image: brand3 },
-  { id: 4, image: brand4 },
-  { id: 5, image: brand5 },
-  { id: 6, image: brand6 },
-  { id: 7, image: brand7 },
-  { id: 8, image: brand8 },
-  { id: 9, image: brand9 },
+  { id: 1, image: `${BRAND_BASE_URL}/brand1.png` },
+  { id: 2, image: `${BRAND_BASE_URL}/brand2.png` },
+  { id: 3, image: `${BRAND_BASE_URL}/brand3.png` },
+  { id: 4, image: `${BRAND_BASE_URL}/brand4.png` },
+  { id: 5, image: `${BRAND_BASE_URL}/brand5.png` },
+  { id: 6, image: `${BRAND_BASE_URL}/brand6.png` },
+  { id: 7, image: `${BRAND_BASE_URL}/brand7.png` },
+  { id: 8, image: `${BRAND_BASE_URL}/brand8.png` },
+  { id: 9, image: `${BRAND_BASE_URL}/brand9.png` },
 ];
 
 const useIsMobile = (breakpoint = 768) => {
@@ -174,15 +168,6 @@ const LayoutMain = () => {
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
-
-  const handleSearchSubmit = (e) => {
-    e.preventDefault();
-    const trimmed = searchQuery.trim();
-    setSearchOpen(false);
-    navigate(
-      trimmed ? `/products?search=${encodeURIComponent(trimmed)}` : "/products",
-    );
-  };
 
   const handleBrandMouseDown = (e) => {
     brandDragState.current = { active: true, startX: e.clientX };
@@ -461,7 +446,6 @@ const LayoutMain = () => {
           </div>
         </nav>
 
-        {/* POPUP TÌM KIẾM CHO MOBILE */}
         {searchOpen && (
           <div className="d-lg-none bg-white border-bottom shadow-sm p-3">
             <div className="d-flex justify-content-between align-items-center mb-2">
@@ -521,7 +505,6 @@ const LayoutMain = () => {
         )}
       </header>
 
-      {/* Khoảng đệm tránh header fixed che nội dung trang con */}
       {!isHomePage && <div style={{ height: "104px" }} />}
 
       {!isHomePage && breadcrumbs.length > 0 && (

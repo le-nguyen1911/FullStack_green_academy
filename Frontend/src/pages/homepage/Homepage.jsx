@@ -11,46 +11,45 @@ import { cld } from "../../util/image";
 import AnimatedContent from "../../util/AnimatedContent";
 import styles from "./Homepage.module.css";
 
-import cate1 from "../../assets/categories/h28-cate1.png";
-import cate2 from "../../assets/categories/h28-cate2.png";
-import cate3 from "../../assets/categories/h28-cate3.png";
-import cate4 from "../../assets/categories/h28-cate4.png";
-import cate5 from "../../assets/categories/h28-cate5.png";
-import cate6 from "../../assets/categories/h28-cate6.png";
-
-import galaxy1 from "../../assets/Coffeeflavor/galaxy-1.png";
-import galaxy2 from "../../assets/Coffeeflavor/galaxy-2.png";
-import galaxy3 from "../../assets/Coffeeflavor/galaxy-3.png";
-import galaxy4 from "../../assets/Coffeeflavor/galaxy-4.png";
-import galaxy5 from "../../assets/Coffeeflavor/galaxy-5.png";
-import galaxy6 from "../../assets/Coffeeflavor/galaxy-6.png";
-import galaxy7 from "../../assets/Coffeeflavor/galaxy-7.png";
-import galaxy8 from "../../assets/Coffeeflavor/galaxy-8.png";
-import insta1 from "../../assets/Instagram/insta1.jpg";
-import insta2 from "../../assets/Instagram/insta2.jpg";
-import insta3 from "../../assets/Instagram/insta3.jpg";
-import insta4 from "../../assets/Instagram/insta4.jpg";
-import insta5 from "../../assets/Instagram/insta5.jpg";
-
 const NO_IMAGE = "https://placehold.co/300x220?text=No+Image";
 const MAX_CATEGORIES = 6;
 const MAX_DESKTOP_CATEGORY_STEPS = 4;
 const MAX_MOBILE_CATEGORY_STEPS = 5;
-const ASSET_IMAGES = [cate1, cate2, cate3, cate4, cate5, cate6];
+
+const ASSET_IMAGES = [
+  "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/h28-cate1.png",
+  "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/h28-cate2.png",
+  "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/h28-cate3.png",
+  "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/h28-cate4.png",
+  "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/h28-cate5.png",
+  "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/h28-cate6.png",
+];
 
 const CATEGORY_IMAGE_RULES = [
-  { keywords: ["xay", "ground"], img: cate4 },
-  { keywords: ["hạt", "hat", "bean"], img: cate5 },
-  { keywords: ["đặc sản", "dac san", "specialty"], img: cate6 },
-  { keywords: ["trà", "tra", "tea"], img: cate1 },
-  { keywords: ["pha máy", "espresso", "máy"], img: cate2 },
-  { keywords: ["dụng cụ", "dung cu", "phụ kiện", "phu kien"], img: cate3 },
+  { keywords: ["xay", "ground"], img: "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/h28-cate1.png" },
+  { keywords: ["hạt", "hat", "bean"], img: "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/h28-cate2.png" },
+  { keywords: ["đặc sản", "dac san", "specialty"], img: "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/h28-cate3.png" },
+  { keywords: ["trà", "tra", "tea"], img: "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/h28-cate4.png" },
+  { keywords: ["pha máy", "espresso", "máy"], img: "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/h28-cate5.png" },
+  { keywords: ["dụng cụ", "dung cu", "phụ kiện", "phu kien"], img: "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/h28-cate6.png" },
 ];
 
 const FALLBACK_CATEGORIES = [
-  { id: 1, name: "Cà phê Xay", image_categories: cate4 },
-  { id: 2, name: "Cà phê Hạt", image_categories: cate5 },
-  { id: 3, name: "Cà phê Đặc Sản", image_categories: cate6 },
+  {
+    id: 1,
+    name: "Cà phê Xay",
+    image_categories: "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/h28-cate1.png",
+  },
+  {
+    id: 2,
+    name: "Cà phê Hạt",
+    image_categories: "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/h28-cate2.png",
+  },
+  {
+    id: 3,
+    name: "Cà phê Đặc Sản",
+    image_categories: "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/h28-cate3.png",
+  },
 ];
 
 const HIGHLIGHTS = [
@@ -64,7 +63,7 @@ const PRODUCTION_STEPS = [
     id: 1,
     title: "Trồng Và Thu Hoạch",
     to: "gioi-thieu",
-    image: "https://cafengon.monamedia.net/wp-content/uploads/2024/12/h28-step1.png",
+    image: "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/h28-step1.png",
     description:
       "Quy trình bắt đầu với việc chọn lựa những quả cà phê chín màu đỏ đậm, sau đó tiến hành thu hoạch kỹ lưỡng.",
   },
@@ -72,7 +71,7 @@ const PRODUCTION_STEPS = [
     id: 2,
     title: "Xử Lý Hạt Cà Phê",
     to: "#",
-    image: "https://cafengon.monamedia.net/wp-content/uploads/2024/12/h28-step2.png",
+    image: "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/h28-step2.png",
     description:
       "Sau khi thu hoạch, hạt cà phê được tách chất bã và vỏ thông qua các quá trình xử lý tiên tiến.",
   },
@@ -80,7 +79,7 @@ const PRODUCTION_STEPS = [
     id: 3,
     title: "Rang Hạt Cà Phê",
     to: "#",
-    image: "https://cafengon.monamedia.net/wp-content/uploads/2024/12/h28-step3.png",
+    image: "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/h28-step3.png",
     description:
       "Hạt cà phê sau khi được xử lý sẽ được mang đi rang để tạo ra hương vị đặc trưng tuyệt hảo.",
   },
@@ -88,21 +87,21 @@ const PRODUCTION_STEPS = [
     id: 4,
     title: "Pha Chế & Thưởng Thức",
     to: "#",
-    image: "https://cafengon.monamedia.net/wp-content/uploads/2024/12/h28-step4.png",
+    image: "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/h28-step4.png",
     description:
       "Cuối cùng, hạt cà phê được xay nhuyễn và sẵn sàng phục vụ những ly cà phê thơm ngon nhất.",
   },
 ];
 
 const BREWING_METHODS = [
-  { id: 1, name: "Cold Brew", image: galaxy1 },
-  { id: 2, name: "Kalita Wave", image: galaxy2 },
-  { id: 3, name: "Chemex", image: galaxy3 },
-  { id: 4, name: "Espresso", image: galaxy4 },
-  { id: 5, name: "Pour-Over", image: galaxy5 },
-  { id: 6, name: "Flash Brew", image: galaxy6 },
-  { id: 7, name: "Máy pha tự động", image: galaxy7 },
-  { id: 8, name: "Hario V60", image: galaxy8 },
+  { id: 1, name: "Cold Brew", image: "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/galaxy-1.png" },
+  { id: 2, name: "Kalita Wave", image: "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/galaxy-2.png" },
+  { id: 3, name: "Chemex", image: "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/galaxy-3.png" },
+  { id: 4, name: "Espresso", image: "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/galaxy-4.png" },
+  { id: 5, name: "Pour-Over", image: "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/galaxy-5.png" },
+  { id: 6, name: "Flash Brew", image: "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/galaxy-6.png" },
+  { id: 7, name: "Máy pha tự động", image: "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/galaxy-7.png" },
+  { id: 8, name: "Hario V60", image: "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/galaxy-8.png" },
 ];
 
 const CUSTOMER_REVIEWS = [
@@ -156,7 +155,13 @@ const CUSTOMER_REVIEWS = [
   },
 ];
 
-const INSTAGRAM_GALLERY = [insta1, insta2, insta3, insta4, insta5];
+const INSTAGRAM_GALLERY = [
+  "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/insta1",
+  "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/insta2",
+  "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/insta3",
+  "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/insta4",
+  "https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/insta5",
+];
 
 const normalizeText = (str = "") =>
   String(str)
@@ -633,7 +638,7 @@ const Homepage = ({ categoryId = null, limit = 12, redirectTo = "/cart" }) => {
               </Link>
 
               <img
-                src="https://cafengon.monamedia.net/wp-content/uploads/2024/12/Frame-13020.png"
+                src="https://res.cloudinary.com/pmzfoggf/image/upload/f_auto/q_auto/Frame-13020.png"
                 alt="Coffee"
                 className="img-fluid mt-3"
               />

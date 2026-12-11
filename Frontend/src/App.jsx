@@ -23,7 +23,7 @@ const InformationPesonal = lazy(() => import("./pages/Account/InformationPesonal
 const Order = lazy(() => import("./pages/Account/Order.jsx"));
 const ChangePassword = lazy(() => import("./pages/Account/ChangePassword.jsx"));
 
-const Introduce = lazy(() => import("./pages/introduce/Introduce.jsx"));
+const Introduce = lazy(() => import("./pages/Introduce/introduce.jsx"));
 const ProductList = lazy(() => import("./pages/ProductList.jsx"));
 const ProductDetail = lazy(() => import("./pages/ProductDetail.jsx"));
 const Cart = lazy(() => import("./pages/Cart.jsx"));

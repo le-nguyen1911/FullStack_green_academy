@@ -63,6 +63,8 @@ const App = () => {
         <Route element={<LayoutMain />}>
           <Route path="/" element={<Homepage />} />
           <Route path="/introduce" element={<Introduce />} />
+          <Route path="/news" element={<News />} />
+          <Route path="/contact" element={<Contact />} />
           <Route path="/products" element={<ProductList />} />
           <Route path="/products/:id" element={<ProductDetail />} />
           <Route path="/payment/vnpay-return" element={<VnpayReturn />} />

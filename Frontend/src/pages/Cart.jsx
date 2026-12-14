@@ -172,7 +172,7 @@ const Cart = () => {
               : "bg-[#662b00] hover:bg-amber-900 cursor-pointer"
               }`}
           >
-            Thanh toán ({selectedItems.length})
+            Thanh toán 
           </Link>
           <Link
             to="/products"

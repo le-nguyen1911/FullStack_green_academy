@@ -67,7 +67,17 @@ const LayoutMain = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [brandPage, setBrandPage] = useState(0);
-  const totalQuantity = useSelector((state) => state.cart.totalQuantity || 0);
+  const totalQuantity = useSelector((state) => {
+    const cart = state.cart;
+    if (!cart) return 0;
+    if (typeof cart.totalQuantity === "number" && cart.totalQuantity >= 0) {
+      return cart.totalQuantity;
+    }
+    return (cart.items || []).reduce(
+      (sum, item) => sum + Number(item.quantity || 0),
+      0,
+    );
+  });
   const location = useLocation();
   const isHomePage = location.pathname === "/";
   const { breadcrumbs = [], setBreadcrumbs } = useBreadcrumb();

@@ -96,18 +96,39 @@ const cartSlice = createSlice({
       s.requestId = a.meta.requestId;
     })
       .addCase(fetchCart.fulfilled, (s, a) => {
-        if (s.requestId !== a.meta.requestId) return;
+        if (s.requestId && s.requestId !== a.meta.requestId) return;
 
-        const d = a.payload;
+        const d = a.payload || {};
+        const items = Array.isArray(d.items) ? d.items : [];
 
-        s.items = d.items;
-        s.totalQuantity = d.total_quantity;
-        s.totalAmount = d.total_amount;
-        s.hasIssues = d.has_issues;
+        s.items = items;
+        s.totalQuantity =
+          d.total_quantity ??
+          items.reduce((sum, i) => sum + Number(i.quantity || 0), 0);
+        s.totalAmount = d.total_amount ?? 0;
+        s.hasIssues = Boolean(d.has_issues);
         s.status = "succeeded";
 
-        const ids = new Set(d.items.map((i) => i.id));
+        const ids = new Set(items.map((i) => i.id));
         s.deselected = s.deselected.filter((id) => ids.has(id));
+      })
+      .addCase(addToCart.fulfilled, (s, a) => {
+        const res = a.payload;
+        if (res && res.variant_id !== undefined) {
+          const existing = s.items.find(
+            (i) => i.id === res.id || i.variant_id === res.variant_id,
+          );
+          if (existing) {
+            existing.quantity = Number(res.quantity);
+            s.totalQuantity = s.items.reduce(
+              (sum, i) => sum + Number(i.quantity || 0),
+              0,
+            );
+          } else {
+            s.totalQuantity =
+              Number(s.totalQuantity || 0) + Number(a.meta?.arg?.quantity || 1);
+          }
+        }
       })
       .addCase(fetchCart.rejected, (s, a) => {
         if (s.requestId !== a.meta.requestId) return;

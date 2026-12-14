@@ -17,7 +17,6 @@ const ORDER_STATUSES = [
   { value: "pending", label: "Đang xử lý" },
   { value: "confirmed", label: "Đã xác nhận" },
   { value: "shipping", label: "Đang vận chuyển" },
-  { value: "delivered", label: "Đã giao" },
   { value: "completed", label: "Giao hàng thành công" },
   { value: "cancelled", label: "Đã hủy" },
 ];

@@ -133,12 +133,12 @@ const updateStatus = async (userId, orderId, payload = {}, options = {}) => {
         typeof payload === "string"
             ? payload
             : payload?.status ?? payload?.order_status ?? "";
-    const raw = String(rawSource).trim().toUpperCase();
+    let raw = String(rawSource).trim().toUpperCase();
+    if (raw === "DELIVERED") raw = "COMPLETED";
     const allowed = [
         "PENDING",
         "CONFIRMED",
         "SHIPPING",
-        "DELIVERED",
         "COMPLETED",
         "CANCELLED",
     ];
@@ -164,6 +164,13 @@ const updateStatus = async (userId, orderId, payload = {}, options = {}) => {
         const prevStatus = String(current.status || "").toUpperCase();
         if (prevStatus === "CANCELLED" && raw !== "CANCELLED") {
             fail(409, "Không thể khôi phục đơn hàng đã hủy");
+        }
+        if (prevStatus === raw) {
+            return {
+                id: orderId,
+                status: raw.toLowerCase(),
+                order_status: raw,
+            };
         }
 
         const ok = await orders.updateStatus(db, userId, orderId, raw, options);

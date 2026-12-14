@@ -1,6 +1,9 @@
 const service = require("../services/cart.service");
 
-exports.get = async (req, res) => res.json(await service.getCart(req.user.id));
+exports.get = async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json(await service.getCart(req.user.id));
+};
 
 exports.addItem = async (req, res) =>
   res.status(201).json(await service.addItem(req.user.id, req.body));

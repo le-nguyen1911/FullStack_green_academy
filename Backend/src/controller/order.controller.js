@@ -115,10 +115,12 @@ const isStaff = (user) => {
 };
 
 const detail = async (req, res) => {
+    const owned = await getUserPermissions(req.user.id, req.user?.role);
+    const canReadAll = isStaff(req.user) || owned.has(P.ORDER_READ);
     const data = await orderService.detail(
         req.user.id,
         parseId(req.params.id),
-        { isAdminOrManager: isStaff(req.user) }
+        { isAdminOrManager: canReadAll }
     );
     res.json({ success: true, data });
 };
@@ -128,17 +130,10 @@ const updateStatus = async (req, res, next) => {
         const orderId = parseId(req.params.id);
         const payload = statusBody(req.body);
         const userId = req.user?.id || req.userId;
-        const staff = isStaff(req.user);
+        const owned = await getUserPermissions(userId, req.user?.role);
+        const canManageOrder = owned.has(P.ORDER_UPDATE_STATUS);
 
-        if (staff) {
-            const owned = await getUserPermissions(userId, req.user?.role);
-            if (!owned.has(P.ORDER_UPDATE_STATUS)) {
-                return res.status(403).json({
-                    success: false,
-                    message: "Bạn không có quyền cập nhật trạng thái đơn hàng",
-                });
-            }
-        } else if (payload.status !== "cancelled") {
+        if (!canManageOrder && payload.status !== "cancelled") {
             return res.status(403).json({
                 success: false,
                 message: "Bạn chỉ có thể hủy đơn hàng của mình",
@@ -149,7 +144,7 @@ const updateStatus = async (req, res, next) => {
             userId,
             orderId,
             payload,
-            { isAdminOrManager: staff }
+            { isAdminOrManager: canManageOrder }
         );
         res.json({ success: true, data });
     } catch (err) {

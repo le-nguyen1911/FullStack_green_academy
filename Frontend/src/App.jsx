@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { useAuth } from "./hooks/useAuth.js";
 
 import { PrimeReactProvider } from "@primereact/core";
 import Aura from "@primeuix/themes/aura";
@@ -62,6 +63,48 @@ const PageLoader = () => (
   <div className="p-10 text-center text-stone-500">Đang tải...</div>
 );
 
+const MANAGER_PERMISSIONS = [
+  "dashboard:view",
+  "role:manage",
+  "permission:manage",
+  "user:read",
+  "user:manage",
+  "order:read",
+  "order:update_status",
+  "product:read",
+  "product:create",
+  "product:update",
+  "product:delete",
+  "product:stock",
+  "category:manage",
+  "brand:manage",
+  "review:manage",
+];
+
+const ManagerIndex = () => {
+  const { user, hasPermission } = useAuth();
+  if (user?.role === "SUPER_ADMIN" || hasPermission("dashboard:view")) {
+    return <Dashboard />;
+  }
+
+  const fallbacks = [
+    { path: "/manager/roles", perm: ["role:manage", "permission:manage"], roles: ["SUPER_ADMIN"] },
+    { path: "/manager/users", perm: ["user:read", "user:manage"] },
+    { path: "/manager/orders", perm: ["order:read", "order:update_status"] },
+    { path: "/manager/products", perm: ["product:read", "product:create", "product:update", "product:delete", "product:stock"] },
+    { path: "/manager/categories", perm: ["category:manage"] },
+    { path: "/manager/brands", perm: ["brand:manage"] },
+    { path: "/manager/reviews", perm: ["review:manage"] },
+  ];
+
+  const target = fallbacks.find((item) => {
+    if (item.roles && !item.roles.includes(user?.role)) return false;
+    return hasPermission(...item.perm);
+  });
+
+  return <Navigate to={target ? target.path : "/403"} replace />;
+};
+
 const App = () => {
   return (
     <PrimeReactProvider {...primereact}>
@@ -99,30 +142,69 @@ const App = () => {
           <Route path="/403" element={<Forbidden />} />
 
           {/* Manager routes  */}
-          <Route
-            element={
-              <ProtectedRoute
-                allowedRoles={["SUPER_ADMIN", "ADMIN", "MANAGER", "STAFF_SALE"]}
-              />
-            }
-          >
+          <Route element={<ProtectedRoute anyPermission={MANAGER_PERMISSIONS} />}>
             <Route path="/manager" element={<ManagerLayout />}>
-              <Route index element={<Dashboard />} />
+              <Route index element={<ManagerIndex />} />
               <Route
                 element={
-                  <ProtectedRoute allowedRoles={["ADMIN", "SUPER_ADMIN"]} />
+                  <ProtectedRoute
+                    allowedRoles={["SUPER_ADMIN"]}
+                    anyPermission={["role:manage", "permission:manage"]}
+                  />
                 }
               >
                 <Route path="roles" element={<ManagerRole />} />
               </Route>
-              <Route path="products" element={<ManagerProduct />} />
-              <Route path="products/new" element={<ProductForm />} />
-              <Route path="products/:id" element={<ProductForm />} />
-              <Route path="users" element={<ManagerUser />} />
-              <Route path="orders" element={<ManagerOrders />} />
-              <Route path="brands" element={<ManagerBrands />} />
-              <Route path="categories" element={<ManagerCategories />} />
-              <Route path="reviews" element={<ManageReviews />} />
+              <Route
+                element={
+                  <ProtectedRoute anyPermission={["user:read", "user:manage"]} />
+                }
+              >
+                <Route path="users" element={<ManagerUser />} />
+              </Route>
+              <Route
+                element={
+                  <ProtectedRoute
+                    anyPermission={["order:read", "order:update_status"]}
+                  />
+                }
+              >
+                <Route path="orders" element={<ManagerOrders />} />
+              </Route>
+              <Route
+                element={
+                  <ProtectedRoute
+                    anyPermission={[
+                      "product:read",
+                      "product:create",
+                      "product:update",
+                      "product:delete",
+                      "product:stock",
+                    ]}
+                  />
+                }
+              >
+                <Route path="products" element={<ManagerProduct />} />
+                <Route path="products/new" element={<ProductForm />} />
+                <Route path="products/:id" element={<ProductForm />} />
+              </Route>
+              <Route
+                element={
+                  <ProtectedRoute anyPermission={["category:manage"]} />
+                }
+              >
+                <Route path="categories" element={<ManagerCategories />} />
+              </Route>
+              <Route
+                element={<ProtectedRoute anyPermission={["brand:manage"]} />}
+              >
+                <Route path="brands" element={<ManagerBrands />} />
+              </Route>
+              <Route
+                element={<ProtectedRoute anyPermission={["review:manage"]} />}
+              >
+                <Route path="reviews" element={<ManageReviews />} />
+              </Route>
             </Route>
           </Route>
         </Routes>

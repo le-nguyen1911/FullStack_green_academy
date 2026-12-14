@@ -23,17 +23,66 @@ import { logout } from "../../redux/slices/authSlice";
 import styles from "./ManagerLayout.module.css";
 
 const NAV_ITEMS = [
-  { label: "Dashboard", to: "/manager", icon: Home, end: true },
-  { label: "Roles", to: "/manager/roles", icon: ShieldCheck },
-  { label: "Customers", to: "/manager/users", icon: Users },
-  { label: "Orders", to: "/manager/orders", icon: ReceiptText },
-  { label: "Products", to: "/manager/products", icon: Coffee },
-  { label: "Categories", to: "/manager/categories", icon: LayoutGrid },
-  { label: "Brands", to: "/manager/brands", icon: Award },
-  { label: "Reviews", to: "/manager/reviews", icon: Star },
+  {
+    label: "Dashboard",
+    to: "/manager",
+    icon: Home,
+    end: true,
+    anyPermission: ["dashboard:view"],
+  },
+  {
+    label: "Roles",
+    to: "/manager/roles",
+    icon: ShieldCheck,
+    allowedRoles: ["SUPER_ADMIN"],
+    anyPermission: ["role:manage", "permission:manage"],
+  },
+  {
+    label: "Customers",
+    to: "/manager/users",
+    icon: Users,
+    anyPermission: ["user:read", "user:manage"],
+  },
+  {
+    label: "Orders",
+    to: "/manager/orders",
+    icon: ReceiptText,
+    anyPermission: ["order:read", "order:update_status"],
+  },
+  {
+    label: "Products",
+    to: "/manager/products",
+    icon: Coffee,
+    anyPermission: [
+      "product:read",
+      "product:create",
+      "product:update",
+      "product:delete",
+      "product:stock",
+    ],
+  },
+  {
+    label: "Categories",
+    to: "/manager/categories",
+    icon: LayoutGrid,
+    anyPermission: ["category:manage"],
+  },
+  {
+    label: "Brands",
+    to: "/manager/brands",
+    icon: Award,
+    anyPermission: ["brand:manage"],
+  },
+  {
+    label: "Reviews",
+    to: "/manager/reviews",
+    icon: Star,
+    anyPermission: ["review:manage"],
+  },
 ];
 
 const ROLE_LABELS = {
+  SUPER_ADMIN: "Super Admin",
   ADMIN: "Admin",
   MANAGER: "Manager",
   STAFF_SALE: "Nhân viên",
@@ -41,11 +90,21 @@ const ROLE_LABELS = {
 };
 
 export default function ManagerLayout() {
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState(new Date());
+
+  const visibleNavItems = NAV_ITEMS.filter((item) => {
+    if (item.allowedRoles && !item.allowedRoles.includes(user?.role)) {
+      return false;
+    }
+    if (item.anyPermission) {
+      return user?.role === "SUPER_ADMIN" || hasPermission(...item.anyPermission);
+    }
+    return true;
+  });
 
   const handleLogout = async () => {
     await dispatch(logout());
@@ -79,7 +138,7 @@ export default function ManagerLayout() {
           </div>
 
           <nav className={styles.navList}>
-            {NAV_ITEMS.map(({ label, to, icon: Icon, end }) => (
+            {visibleNavItems.map(({ label, to, icon: Icon, end }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -132,7 +191,8 @@ export default function ManagerLayout() {
 }
 
 function Topbar({ user, selectedDate, onDateChange, onMenu, roleLabels }) {
-  const displayName = user?.name || user?.email?.split("@")[0] || "Admin";
+  const displayName =
+    user?.full_name || user?.name || user?.email?.split("@")[0] || "Admin";
 
   return (
     <header className={styles.topbar}>

@@ -1,5 +1,11 @@
 const service = require("../services/user.service");
 
+// GET /api/manager/roles
+exports.listRoles = async (req, res) => {
+  const result = await service.listRoles(req.user.role);
+  res.json(result);
+};
+
 // GET /api/manager/users
 exports.list = async (req, res) => {
   const result = await service.list(req.query, req.user.role);

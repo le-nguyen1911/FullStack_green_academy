@@ -23,6 +23,7 @@ import {
   clearUserDetail,
   clearUserMutation,
 } from "../../redux/slices/managerUserSlice";
+import api from "../../util/axios";
 
 const ROLE_LABELS = {
   SUPER_ADMIN: "Super Admin",
@@ -73,10 +74,28 @@ const ManagerUser = () => {
   const [selectedUser, setSelectedUser] = useState(null);
   const [showDetail, setShowDetail] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
+  const [showRoleModal, setShowRoleModal] = useState(false);
+  const [roles, setRoles] = useState([]);
+  const [selectedRoleId, setSelectedRoleId] = useState("");
   const [editForm, setEditForm] = useState({
     full_name: "",
     phone: "",
   });
+
+  useEffect(() => {
+    let mounted = true;
+    api
+      .get("/manager/roles")
+      .then((res) => {
+        if (!mounted) return;
+        const data = Array.isArray(res.data) ? res.data : res.data?.items || [];
+        setRoles(data);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const [debouncedSearch, setDebouncedSearch] = useState(search);
 
@@ -163,21 +182,30 @@ const ManagerUser = () => {
     );
   };
 
-  const handleRoleChange = async (user, roleId) => {
-    if (!roleId || !isSuperAdmin) return;
+  const openRoleModal = (user) => {
+    setSelectedUser(user);
+    const matched = roles.find(
+      (r) => r.id === user.role_id || r.name === user.role_name,
+    );
+    setSelectedRoleId(matched?.id || user.role_id || user.role_name || "");
+    dispatch(clearUserMutation());
+    setShowRoleModal(true);
+  };
 
-    if (!window.confirm("Bạn có chắc muốn thay đổi vai trò người dùng?")) {
-      return;
-    }
+  const handleRoleSubmit = async (e) => {
+    e.preventDefault();
+    if (!selectedUser || !selectedRoleId) return;
 
     const result = await dispatch(
       updateUserRole({
-        id: user.id,
-        role_id: roleId,
+        id: selectedUser.id,
+        role_id: selectedRoleId,
       }),
     );
 
     if (updateUserRole.fulfilled.match(result)) {
+      setShowRoleModal(false);
+      setSelectedUser(null);
       loadUsers(page);
     }
   };
@@ -185,6 +213,7 @@ const ManagerUser = () => {
   const closeModals = () => {
     setShowDetail(false);
     setShowEdit(false);
+    setShowRoleModal(false);
     setSelectedUser(null);
     dispatch(clearUserDetail());
     dispatch(clearUserMutation());
@@ -268,13 +297,21 @@ const ManagerUser = () => {
             className="rounded-xl border border-gray-200 px-4 py-3 outline-none focus:border-[#8b654b]"
           >
             <option value="">Tất cả vai trò</option>
-            {Object.entries(ROLE_LABELS)
-              .filter(([role]) => isSuperAdmin || role !== "SUPER_ADMIN")
-              .map(([role, label]) => (
-                <option key={role} value={role}>
-                  {label}
-                </option>
-              ))}
+            {roles.length > 0
+              ? roles
+                  .filter((r) => isSuperAdmin || r.name !== "SUPER_ADMIN")
+                  .map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {ROLE_LABELS[r.name] || r.name}
+                    </option>
+                  ))
+              : Object.entries(ROLE_LABELS)
+                  .filter(([role]) => isSuperAdmin || role !== "SUPER_ADMIN")
+                  .map(([role, label]) => (
+                    <option key={role} value={role}>
+                      {label}
+                    </option>
+                  ))}
           </select>
 
           <select
@@ -387,6 +424,17 @@ const ManagerUser = () => {
                             >
                               <Pencil size={17} />
                             </button>
+
+                            {user.id !== currentUser?.id &&
+                              (isSuperAdmin || user.role_name !== "ADMIN") && (
+                                <button
+                                  onClick={() => openRoleModal(user)}
+                                  title="Chỉnh sửa quyền / vai trò"
+                                  className="rounded-lg p-2 text-purple-600 hover:bg-purple-50"
+                                >
+                                  <ShieldCheck size={17} />
+                                </button>
+                              )}
 
                             <button
                               onClick={() => handleStatus(user)}
@@ -547,6 +595,87 @@ const ManagerUser = () => {
                 className="rounded-xl bg-[#6f4e37] px-5 py-2 font-semibold text-white hover:bg-[#563b29] disabled:opacity-50"
               >
                 {mutation.status === "loading" ? "Đang lưu..." : "Lưu thay đổi"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Role edit modal */}
+      {showRoleModal && selectedUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <form
+            onSubmit={handleRoleSubmit}
+            className="w-full max-w-md space-y-5 rounded-2xl bg-white p-6 shadow-xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-xl font-bold text-[#3e2b22]">
+                Chỉnh sửa vai trò
+              </h3>
+              <button type="button" onClick={closeModals}>
+                <X />
+              </button>
+            </div>
+
+            <div className="rounded-xl bg-[#f8f6f3] p-3 text-sm">
+              <p className="font-semibold text-[#3e2b22]">
+                {selectedUser.full_name}
+              </p>
+              <p className="text-gray-500">{selectedUser.email}</p>
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-medium text-gray-700">
+                Vai trò mới
+              </label>
+              <select
+                required
+                value={selectedRoleId}
+                onChange={(e) => setSelectedRoleId(e.target.value)}
+                className="w-full rounded-xl border border-gray-200 px-4 py-3 outline-none focus:border-[#8b654b]"
+              >
+                <option value="" disabled>
+                  Chọn vai trò
+                </option>
+                {(roles.length > 0
+                  ? roles
+                  : Object.keys(ROLE_LABELS).map((name) => ({
+                      id: name,
+                      name,
+                    }))
+                )
+                  .filter(
+                    (r) =>
+                      isSuperAdmin ||
+                      !["SUPER_ADMIN", "ADMIN"].includes(r.name),
+                  )
+                  .map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {ROLE_LABELS[r.name] || r.name}
+                      {r.description ? ` — ${r.description}` : ""}
+                    </option>
+                  ))}
+              </select>
+            </div>
+
+            {mutation.error && (
+              <p className="text-sm text-red-600">{mutation.error}</p>
+            )}
+
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={closeModals}
+                className="rounded-xl border border-gray-200 px-4 py-2 text-gray-600"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={mutation.status === "loading" || !selectedRoleId}
+                className="rounded-xl bg-[#6f4e37] px-5 py-2 font-semibold text-white hover:bg-[#563b29] disabled:opacity-50"
+              >
+                {mutation.status === "loading" ? "Đang lưu..." : "Lưu vai trò"}
               </button>
             </div>
           </form>

@@ -103,5 +103,10 @@ router.patch(
   authorize(P.USER_MANAGE),
   userController.setStatus,
 );
+router.get(
+  "/roles",
+  authorize(P.USER_MANAGE),
+  userController.listRoles,
+);
 router.get("/dashboard", authorize(P.DASHBOARD_VIEW), dashboardController.getDashboard);
 module.exports = router;

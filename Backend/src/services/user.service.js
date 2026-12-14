@@ -23,6 +23,14 @@ const getOne = async (id, currentUserRole) => {
   return user;
 };
 
+const listRoles = async (currentUserRole) => {
+  const rows = await roleModel.listWithCounts();
+  const items = Array.isArray(rows) ? rows : rows?.items || [];
+  return isSuperAdmin(currentUserRole)
+    ? items
+    : items.filter((r) => r.name !== "SUPER_ADMIN");
+};
+
 const list = async (query = {}, currentUserRole) => {
   const { q, roleId, role: roleQuery, status, page, limit } = query;
   let resolvedRoleId = roleId;
@@ -125,7 +133,9 @@ const updateRole = async (id, roleId, currentUserId, currentUserRole) => {
   }
 
   const target = await getOne(id, currentUserRole);
-  const role = await roleModel.findById(roleId);
+  const role =
+    (await roleModel.findById(roleId)) ||
+    (await roleModel.findByName(String(roleId).trim().toUpperCase()));
 
   if (!role) {
     throw new AppError(404, "Không tìm thấy vai trò");
@@ -158,7 +168,7 @@ const updateRole = async (id, roleId, currentUserId, currentUserRole) => {
     }
   }
 
-  await userModel.adminUpdateRole(id, roleId);
+  await userModel.adminUpdateRole(id, role.id);
 
   clearPermissionCache(id);
   await refreshTokenModel.deleteByUser(id);
@@ -196,6 +206,7 @@ const setStatus = async (id, status, currentUserId, currentUserRole) => {
 };
 
 module.exports = {
+  listRoles,
   list,
   getOne,
   update,

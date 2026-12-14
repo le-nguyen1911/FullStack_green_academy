@@ -24,14 +24,18 @@ const getOne = async (id, currentUserRole) => {
 };
 
 const list = async (query = {}, currentUserRole) => {
-  const { q, roleId, status, page, limit } = query;
+  const { q, roleId, role: roleQuery, status, page, limit } = query;
+  let resolvedRoleId = roleId;
 
   if (status && !VALID_STATUSES.includes(status)) {
     throw new AppError(400, "Trạng thái người dùng không hợp lệ");
   }
 
-  if (roleId) {
-    const role = await roleModel.findById(roleId);
+  const roleFilter = roleId || roleQuery;
+  if (roleFilter) {
+    const role =
+      (await roleModel.findById(roleFilter)) ||
+      (await roleModel.findByName(String(roleFilter).trim().toUpperCase()));
 
     if (!role) {
       throw new AppError(404, "Không tìm thấy vai trò");
@@ -40,11 +44,13 @@ const list = async (query = {}, currentUserRole) => {
     if (role.name === "SUPER_ADMIN" && !isSuperAdmin(currentUserRole)) {
       throw new AppError(404, "Không tìm thấy vai trò");
     }
+
+    resolvedRoleId = role.id;
   }
 
   return userModel.adminList({
     q,
-    roleId,
+    roleId: resolvedRoleId,
     status,
     page,
     limit,

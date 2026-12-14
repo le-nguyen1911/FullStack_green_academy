@@ -330,14 +330,7 @@ const LayoutMain = () => {
                     </button>
                   </form>
 
-                  <Link
-                    to="/wishlist"
-                    aria-label="Yêu thích"
-                    className="d-inline-flex align-items-center"
-                    style={{ color: textColor }}
-                  >
-                    <i className="pi pi-heart fs-5"></i>
-                  </Link>
+                 
 
                   <Link
                     to="/account"
